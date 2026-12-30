@@ -1,6 +1,8 @@
 .git
+.gitignore
 .assetsignore
 .nojekyll
+.wrangler
 server
 wrangler.jsonc
 node_modules

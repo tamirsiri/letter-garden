@@ -1,6 +1,9 @@
 {
-  // Cloudflare serves the game's files as they are
+  // Cloudflare serves the game's files as they are; server/worker.js answers /api/*
   "name": "letter-garden",
+  "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "." }
+  "assets": { "directory": "." },
+  "durable_objects": { "bindings": [{ "name": "GARDEN", "class_name": "Garden" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Garden"] }]
 }

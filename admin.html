@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>ניהול גן האותיות</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="fonts.css"><link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fffdf4;color:#17324d;color-scheme:light;font:500 17px/1.45 Fredoka,Arial,sans-serif}
+header{background:#17324d;color:#fff;padding:12px max(16px,4vw);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:28px;margin:0;margin-inline-end:auto}main{max-width:1100px;margin:auto;padding:20px 16px 60px}
+button,input{font:600 16px Fredoka,Arial,sans-serif;color:#17324d;min-height:44px;border-radius:12px;border:2px solid #17324d;padding:6px 14px;background:#fff}
+button{cursor:pointer}button.go{background:#ffc928}button.bad{border-color:#b3261e;color:#b3261e}:focus-visible{outline:4px solid #d93c2a;outline-offset:2px}
+form{display:grid;gap:12px;max-width:420px}label{display:grid;gap:4px}[hidden]{display:none!important}
+.sum{display:flex;gap:28px;flex-wrap:wrap;margin:0 0 16px}.sum b{display:block;font-size:34px;line-height:1.1}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.bar input{flex:1 1 200px}
+.p{border-top:2px solid #17324d22;padding:12px 0}.top{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:center}.top strong{font-size:20px;overflow-wrap:anywhere}
+.top small{display:block;font-size:14px;color:#3d5a75}.more{display:grid;gap:12px;padding-top:10px}.acts{display:flex;gap:8px;flex-wrap:wrap}
+.words{display:flex;flex-wrap:wrap;gap:6px;direction:ltr}.words span{background:#d9f2d2;border-radius:8px;padding:2px 9px;font-size:15px}.words .s1{background:#ffd9cf}.words .s2{background:#ffefb0}
+#msg{min-height:1.5em;font-weight:600;color:#b3261e}#msg.ok{color:#236b30}.tag{font-size:14px;background:#17324d;color:#fff;border-radius:8px;padding:1px 8px;margin-inline-start:6px}
+@media(max-width:640px){.top{grid-template-columns:1fr 1fr}h1{font-size:23px}}
+</style></head><body>
+<header><h1>ניהול גן האותיות</h1><a href="./" style="color:#ffe08a">למשחק</a><button id="out" hidden>יציאה</button></header>
+<main><p id="msg" role="status"></p>
+<form id="in"><p id="intro">כניסה למנהלים בלבד.</p><label>שם<input id="n" name="username" maxlength="16" required autocomplete="username"></label><label>סיסמה<input id="p" type="password" maxlength="72" required autocomplete="current-password"></label><button class="go">כניסה</button></form>
+<section id="app" hidden><div class="sum" id="sum"></div><div class="bar"><input id="q" type="search" placeholder="חיפוש תלמיד" aria-label="חיפוש תלמיד"><button id="ref">רענון</button><button id="sign"></button></div><div id="list"></div></section></main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ERR={code:'קישור ההקמה לא תקף או שכבר השתמשו בו.',name:'השם צריך להיות באורך 2 עד 16 תווים: אותיות, מספרים, רווח או מקף.',pass:'הסיסמה צריכה להיות באורך 6 תווים לפחות.',pass8:'סיסמת הבעלים צריכה להיות באורך 8 תווים לפחות.',taken:'השם הזה תפוס.',login:'השם או הסיסמה לא נכונים.',locked:'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',forbidden:'אין לך הרשאה לפעולה הזאת.',session:'צריך להיכנס שוב.',busy:'יותר מדי בקשות. נסו שוב מאוחר יותר.'};
+let tok='',data=null,open=0,code=(location.hash.match(/^#setup=([\w-]+)$/)||[])[1]||'';
+try{tok=sessionStorage.getItem('lg-admin')||''}catch(e){}
+if(code){history.replaceState(null,'',location.pathname);tok='';$('intro').textContent='הקמה חד-פעמית: בחרו שם וסיסמה לבעלים, 8 תווים לפחות. רק מי שמחזיק בהם יראה את כל המשתמשים.';$('p').autocomplete='new-password';$('in').querySelector('button').textContent='יצירת הבעלים'}
+const msg=(t,ok)=>{$('msg').textContent=t||'';$('msg').className=ok?'ok':''};
+const api=async(f,b={})=>{try{const r=await fetch('/api/'+f,{method:'POST',headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{})},body:JSON.stringify(b)});if(!r.ok)throw 0;const j=await r.json();if(j.error)msg(ERR[j.error]||'משהו השתבש.');return j}catch(e){msg('אין חיבור לשרת כרגע.');return{error:'net'}}};
+const keep=t=>{tok=t;try{t?sessionStorage.setItem('lg-admin',t):sessionStorage.removeItem('lg-admin')}catch(e){}};
+const when=t=>new Date(t).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+const show=()=>{const on=!!data;$('in').hidden=on;$('app').hidden=$('out').hidden=!on;if(!on)return;
+  const kids=data.rows.filter(r=>r.role==='player'),day=Date.now()-864e5;
+  $('sum').innerHTML=[[kids.length,'תלמידים'],[kids.filter(r=>r.seen>day).length,'פעילים ביממה האחרונה'],[kids.length?Math.round(kids.reduce((a,r)=>a+Object.keys(r.state.w).length,0)/kids.length):0,'מילים בממוצע לתלמיד']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('');
+  $('sign').textContent=data.closed?'פתיחת ההרשמה':'סגירת ההרשמה';
+  const q=$('q').value.trim().toLowerCase(),rows=data.rows.filter(r=>r.name.toLowerCase().includes(q)),own=data.role==='owner';
+  $('list').innerHTML=rows.map(r=>{const w=Object.entries(r.state.w),can=r.role!=='owner'&&(r.role==='player'||own);return`<article class="p"><div class="top"><strong>${esc(r.name)}${r.role==='owner'?'<span class="tag">בעלים</span>':r.role==='admin'?'<span class="tag">מנהל</span>':''}${r.hidden?'<span class="tag">מוסתר מהטבלה</span>':''}</strong><span>${r.points}<small>נקודות</small></span><span>${w.length} מתוך 36<small>מילים</small></span><span>${when(r.seen)}<small>כניסה אחרונה</small></span><button data-o="${r.id}" aria-expanded="${open===r.id}">פרטים</button></div>
+  ${open===r.id?`<div class="more"><div class="words">${w.map(([k,x])=>`<span class="s${x[0]}">${esc(k)} ${x[0]}/3</span>`).join('')||'<span dir="rtl">עוד לא נפתרו מילים</span>'}</div>${can?`<div class="acts"><button data-a="pass">איפוס סיסמה</button><button data-a="rename">שינוי שם</button>${r.role==='player'?`<button data-a="hide">${r.hidden?'החזרה לטבלה':'הסתרה מהטבלה'}</button>`:''}${own?`<button data-a="role">${r.role==='admin'?'ביטול ניהול':'הפיכה למנהל'}</button>`:''}<button class="bad" data-a="remove">מחיקה</button></div><form id="act" hidden><label><span></span><input maxlength="72" autocomplete="off"></label><div class="acts"><button class="go">אישור</button><button type="button" data-a="no">ביטול</button></div></form>`:''}</div>`:''}</article>`}).join('')||'<p>לא נמצאו משתמשים.</p>'};
+const load=async()=>{const r=await api('admin/list');if(r.ok)data=r;else if(r.error==='forbidden'){data=null;keep('')}show()};
+$('in').onsubmit=async e=>{e.preventDefault();msg();const b=$('in').querySelector('button');b.disabled=true;const r=await api(code?'setup':'login',{name:$('n').value,pass:$('p').value,code});b.disabled=false;if(!r.ok)return;code='';$('p').value='';if(r.role==='player'){keep(r.token);await api('logout');keep('');return msg('המשתמש הזה הוא של תלמיד, ולא של מנהל.')}keep(r.token);load()};
+$('out').onclick=async()=>{await api('logout');keep('');data=null;msg();show()};
+$('ref').onclick=()=>{msg();load()};$('q').oninput=show;
+$('sign').onclick=async()=>{const r=await api('admin/signup',{open:data.closed});if(r.ok){msg(data.closed?'ההרשמה פתוחה.':'ההרשמה סגורה. מי שכבר רשום ממשיך לשחק.',1);load()}};
+let act='';const FIELD={pass:'סיסמה חדשה, 6 תווים לפחות',rename:'שם חדש'};
+$('list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.o){open=open===+b.dataset.o?0:+b.dataset.o;msg();return show()}
+  const a=b.dataset.a,r=data.rows.find(r=>r.id===open);if(!a||!r)return;const f=$('act');if(a==='no'){f.hidden=true;return}
+  if(a==='hide'){if((await api('admin/hide',{id:open,hidden:!r.hidden})).ok){msg('נשמר.',1);load()}return}
+  act=a;f.hidden=false;const s=f.querySelector('span'),i=f.querySelector('input');i.value='';i.hidden=!FIELD[a];s.textContent=FIELD[a]||(a==='remove'?`למחוק את ${r.name} עם כל הנקודות? אי אפשר לשחזר.`:r.role==='admin'?`לבטל ל${r.name} את הרשאת הניהול?`:`${r.name} יוכל לראות את כל התלמידים, לאפס סיסמאות ולמחוק משתמשים. לאשר?`);(FIELD[a]?i:f.querySelector('.go')).focus()};
+$('list').onsubmit=async e=>{e.preventDefault();const r=data.rows.find(r=>r.id===open),v=e.target.querySelector('input').value;const x=await api('admin/'+act,{id:open,pass:v,name:v,admin:r.role!=='admin'});if(x.ok){msg('נשמר.',1);load()}};
+if(tok)load();else show();
+}
+</script></body></html>
