@@ -32,15 +32,18 @@ const nevet=h=>`<path d="M80 52Q74 30 80 14" stroke="#2f8a3e" stroke-width="7" f
 /* ---------- Players and saving ---------- */
 const KEY='letter-garden-2',C=window.CLOUD||{},online=!!C.api;
 const fresh=()=>({w:{},ch:{},hat:0});
-let db={players:{},now:'',sound:true,music:false,token:'',role:''},P=fresh();
+let db={players:{},now:'',sound:true,music:false,token:'',role:'',adj:0,epoch:0},P=fresh();
 const clean=s=>{const r=fresh();if(s&&typeof s==='object'){for(const w of LIST)if(Array.isArray(s.w&&s.w[w]))r.w[w]=[Math.min(3,Math.max(1,s.w[w][0]|0)),Math.min(4,Math.max(0,s.w[w][1]|0))];for(let i=0;i<6;i++)if(s.ch&&s.ch[i])r.ch[i]=1;r.hat=r.ch[s.hat-1]?s.hat|0:0}return r};
 const points=p=>Object.values(p.w).reduce((a,x)=>a+x[1],0)+Object.keys(p.ch).length*3;
+const score=()=>Math.max(0,points(P)+(online&&db.token?db.adj:0));
 const keep=()=>{if(db.now)Object.defineProperty(db.players,db.now,{value:P,enumerable:true,configurable:true,writable:true});try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const rpc=async(f,a={})=>{const r=await fetch(C.api+'/'+f,{method:'POST',headers:{'content-type':'application/json',...(db.token?{authorization:'Bearer '+db.token}:{})},body:JSON.stringify(a)});if(!r.ok)throw Error(r.status);return r.json()};
+const sync=r=>{ // points fixed or progress reset by a manager reach the device here
+  if(!r||!r.ok)return;db.adj=r.adj|0;if('epoch' in r&&r.epoch!==db.epoch){db.epoch=r.epoch|0;if(r.state){P=clean(r.state);at=0;keep();if(!cur&&!Q)map()}}keep();head()};
 let pushing=false,dirty=false;
 const push=async()=>{ // one save at a time; the newest state always goes last
   if(!online||!db.token)return;dirty=true;if(pushing)return;pushing=true;
-  while(dirty&&db.token){dirty=false;try{const r=await rpc('save',{state:P});if(r.error==='session'){db.token='';keep();people('היכנסו שוב כדי להמשיך לצבור נקודות.')}}catch(e){setTimeout(push,15000);break}}
+  while(dirty&&db.token){dirty=false;try{const T=db.token,r=await rpc('save',{state:P,epoch:db.epoch});if(db.token!==T)continue;sync(r);if(r.error==='session'){db.token='';keep();people('היכנסו שוב כדי להמשיך לצבור נקודות.')}}catch(e){setTimeout(push,15000);break}}
   pushing=false};
 const save=()=>{keep();push();head()};
 const done=w=>!!P.w[w];
@@ -59,7 +62,7 @@ const speak=(t,force)=>{if(!db.sound&&!force)return;try{const u=new SpeechSynthe
 /* ---------- Worlds ---------- */
 let at=0,cur=null;
 const show=id=>{for(const m of['map','play','quiz'])$(m).hidden=m!==id};
-const head=()=>{$('score').textContent=points(P)+' נקודות';$('who').textContent=db.now||'כניסה';$('exit').hidden=!(online?db.token:db.now);$('sound').setAttribute('aria-pressed',db.sound);$('music').setAttribute('aria-pressed',db.music);document.querySelectorAll('.nev').forEach(s=>s.innerHTML=nevet(P.hat))};
+const head=()=>{$('score').textContent=score()+' נקודות';$('who').textContent=db.now||'כניסה';$('exit').hidden=!(online?db.token:db.now);$('staff').hidden=!(online&&db.token&&db.role&&db.role!=='player');$('sound').setAttribute('aria-pressed',db.sound);$('music').setAttribute('aria-pressed',db.music);document.querySelectorAll('.nev').forEach(s=>s.innerHTML=nevet(P.hat))};
 const SCENES=[
  (W,H)=>hill(W,H,.42,'#a5dcc0')+hill(W,H,.6,2)+hill(W,H,.86,3),
  (W,H)=>[[.12,.3,1.1],[.55,.18,.8],[.85,.42,1.2],[.3,.62,1],[.72,.78,1.3],[.1,.95,1.5],[.5,1,1.6],[.92,1.02,1.4]].map(([x,y,s])=>`<g transform="translate(${W*x} ${H*y}) scale(${s})" fill="#ffffffa0"><circle r="60"/><circle cx="70" cy="16" r="46"/><circle cx="-68" cy="18" r="44"/><rect x="-112" y="10" width="226" height="52" rx="26"/></g>`).join(''),
@@ -203,37 +206,42 @@ $('chal').onclick=quiz;$('qsay').onclick=()=>Q&&Q.i<Q.qs.length&&speak(Q.qs[Q.i]
 /* ---------- Player and leaderboard windows ---------- */
 const locked=()=>online?!db.token:!db.now;
 let last=null;
-const modal=h=>{if($('pane').hidden)last=document.activeElement;$('box').innerHTML=h;$('box').querySelector('h2').id='boxh';$('pane').hidden=false;const f=$('box').querySelector('input,button');if(f)f.focus()};
-const close=()=>{$('pane').hidden=true;$('box').innerHTML='';if(last&&last.isConnected)last.focus();if(cur&&(cur.phase===2||cur.phase===3))$('ans').focus()};
-const ERR={code:'הקוד לא נכון. בדקו אותו עם המורה.',closed:'ההרשמה לקבוצה הזאת סגורה. פנו למורה.',busy:'יותר מדי נרשמים כרגע. נסו שוב מאוחר יותר.',name:'השם צריך להיות באורך 2 עד 16 תווים: אותיות, מספרים, רווח או מקף.',pass:'הסיסמה צריכה להיות באורך 6 תווים לפחות.',taken:'השם הזה תפוס. בחרו שם אחר, או לחצו על כניסה אם הוא שלכם.',login:'השם או הסיסמה לא נכונים.',locked:'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',net:'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.'};
+const modal=h=>{if($('pane').hidden)last=document.activeElement;$('box').innerHTML=h;$('box').querySelector('h2').id='boxh';$('pane').hidden=false;aside(true);const f=$('box').querySelector('input,button');if(f)f.focus()};
+const aside=on=>{for(const e of document.querySelectorAll('header,main'))e.inert=on};
+const close=()=>{$('pane').hidden=true;aside(false);$('box').innerHTML='';if(last&&last.isConnected)last.focus();if(cur&&(cur.phase===2||cur.phase===3))$('ans').focus()};
+const ERR={code:'הקוד לא נכון. בדקו אותו עם המורה.',closed:'ההרשמה לקבוצה הזאת סגורה. פנו למורה.',busy:'יותר מדי נרשמים כרגע. נסו שוב מאוחר יותר.',name:'השם צריך להיות באורך 2 עד 16 תווים: אותיות, מספרים, רווח או מקף.',pass:'הסיסמה צריכה להיות באורך 6 תווים לפחות.',taken:'השם הזה תפוס. בחרו שם אחר, או לחצו על כניסה אם הוא שלכם.',login:'השם או הסיסמה לא נכונים.',nostaff:'אין הרשאת ניהול לחשבון הזה. תלמידים נכנסים דרך כניסת תלמידים.',suspended:'הגישה שלך לניהול מושהית כרגע. פנו למנהל הראשי.',locked:'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',net:'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.'};
 const err=k=>{const e=$('err');if(e)e.textContent=ERR[k]||'משהו השתבש. נסו שוב.'};
 const goodName=n=>/^[A-Za-z0-9א-ת _-]{2,16}$/.test(n);
 const hats=()=>`<p style="margin-top:14px;font-weight:600">מה נבט לובש</p><div class="hats">${[0,1,2,3,4,5,6].map(i=>`<button data-hat="${i}" aria-pressed="${P.hat===i}" ${i&&!P.ch[i-1]?'disabled':''}><svg viewBox="0 0 160 180">${nevet(i)}</svg>${i?WORLDS[i-1].prize:'בלי'}</button>`).join('')}</div>`;
 const people=(msg,reg)=>{const m=msg?`<p>${esc(msg)}</p>`:'';
-  if(online){if(db.token)return modal(`<h2>${esc(db.now)}</h2><p>${points(P)} נקודות, ${Object.keys(P.w).length} מתוך ${LIST.length} מילים.</p>${hats()}<div class="row"><button class="go" data-a="close">המשך לשחק</button>${db.role==='player'?'':'<button data-a="admin">דף הניהול</button>'}<button data-a="out">התנתקות</button>${db.role==='player'?'<button data-a="del">מחיקת המשתמש</button>':''}</div>`);
-    return modal(`<h2>${reg?'משתמש חדש':'ברוכים הבאים לגן האותיות'}</h2>${m}<form data-f="${reg?'register':'login'}"><label>שם<input name="n" maxlength="16" required autocomplete="username" placeholder="כינוי או שם פרטי"></label><label>סיסמה<input name="p" type="password" maxlength="72" required autocomplete="${reg?'new':'current'}-password" ${reg?'placeholder="6 תווים לפחות"':''}></label>${reg?'<label>קוד הקבוצה, מהמורה<input name="c" maxlength="9" required autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="ABC-234"></label>':''}<p id="err" role="alert"></p><div class="row"><button class="go">${reg?'הרשמה והתחלה':'כניסה'}</button><button type="button" data-a="${reg?'people':'reg'}">${reg?'כבר יש לי משתמש':'משתמש חדש'}</button><button type="button" data-a="board">טבלת שיאים</button></div></form>`)}
+  if(online){if(db.token)return modal(`<h2>${esc(db.now)}</h2><p>${score()} נקודות, ${Object.keys(P.w).length} מתוך ${LIST.length} מילים.</p>${hats()}<div class="row"><button class="go" data-a="close">המשך לשחק</button><button data-a="out">התנתקות</button>${db.role==='player'?'<button data-a="del">מחיקת המשתמש</button>':''}</div>`);
+    if(!reg)return modal(`<svg viewBox="0 0 160 180" style="height:120px;display:block;margin:0 auto" aria-hidden="true">${nevet(0)}</svg><h2 style="text-align:center">ברוכים הבאים לגן האותיות</h2>${m}<div class="col"><button class="go big" data-a="login">כניסת תלמידים</button><button class="big" data-a="reg">תלמיד חדש? הרשמה עם קוד</button></div><div class="row" style="justify-content:space-between"><button data-a="board">טבלת שיאים</button><button data-a="staff">כניסת צוות</button></div>`);
+    const staff=reg==='staff',add=reg==='register';
+    return modal(`<h2>${staff?'כניסת צוות':add?'תלמיד חדש':'כניסת תלמידים'}</h2>${staff?'<p>למנהלים ולמורים בלבד.</p>':''}${m}<form data-f="${reg}"><label>שם<input name="n" maxlength="16" required autocomplete="username" ${staff?'':'placeholder="כינוי או שם פרטי"'}></label><label>סיסמה<input name="p" type="password" maxlength="72" required autocomplete="${add?'new':'current'}-password" ${add?'placeholder="6 תווים לפחות"':''}></label>${add?'<label>קוד הקבוצה, מהמורה<input name="c" maxlength="9" required autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="ABC-234"></label>':''}<p id="err" role="alert"></p><div class="row"><button class="go">${staff?'כניסה לניהול':add?'הרשמה והתחלה':'כניסה'}</button><button type="button" data-a="people">חזרה</button></div></form>`)}
   const names=Object.keys(db.players);
-  modal(`<h2>${db.now?esc(db.now):'מי משחק?'}</h2>${m}${db.now?`<p>${points(P)} נקודות, ${Object.keys(P.w).length} מתוך ${LIST.length} מילים.</p>${hats()}`:''}
+  modal(`<h2>${db.now?esc(db.now):'מי משחק?'}</h2>${m}${db.now?`<p>${score()} נקודות, ${Object.keys(P.w).length} מתוך ${LIST.length} מילים.</p>${hats()}`:''}
   ${names.filter(n=>n!==db.now).length?`<div class="row">${names.filter(n=>n!==db.now).map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
   <form data-f="local"><label>שחקן חדש, בכינוי ולא בשם מלא<input name="n" maxlength="16" required autocomplete="off"></label><p id="err" role="alert"></p><div class="row"><button class="go">הוספה והתחלה</button>${db.now?'<button type="button" data-a="close">המשך לשחק</button><button type="button" data-a="del">מחיקת השחקן</button>':''}</div></form><p style="font-size:15px">השחקנים נשמרים רק במכשיר הזה.</p>`)};
 const enter=(n,state)=>{db.now=n;P=clean(state);at=0;while(at<5&&isOpen(at+1))at++;keep();close();Q=null;map()};
 $('box').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.dataset.f,n=(f.n?f.n.value:'').trim().replace(/\s+/g,' ');
   if(k==='local'){if(!goodName(n))return err('name');if(Object.keys(db.players).some(x=>x.toLowerCase()===n.toLowerCase()))return err('taken');return enter(n,null)}
   const act=k,b=[...f.querySelectorAll('button')];b.forEach(x=>x.disabled=true);
-  try{const r=act==='del'?await rpc('delete',{pass:f.p.value}):act==='register'?await rpc('register',{name:n,pass:f.p.value,code:f.c.value,state:db.now&&!db.token?P:null}):await rpc('login',{name:n,pass:f.p.value});
-    if(r.error)err(r.error);else if(act==='del')bye();else{db.players={};db.token=r.token;db.role=r.role;enter(r.name,r.state);greet()}}catch(x){err('net')}
+  try{const r=act==='del'?await rpc('delete',{pass:f.p.value}):act==='register'?await rpc('register',{name:n,pass:f.p.value,code:f.c.value,state:db.now&&!db.token?P:null}):await rpc('login',{name:n,pass:f.p.value,staff:act==='staff'});
+    if(r.error)err(r.error);else if(act==='del')bye();else{db.players={};db.token=r.token;db.role=r.role;db.adj=r.adj|0;db.epoch=r.epoch|0;enter(r.name,r.state);if(act!=='staff')greet();else if(stored())location.href='admin';else modal(`<h2>הדפדפן חוסם שמירה</h2><p>כדי להיכנס לניהול צריך לאפשר לאתר לשמור נתונים, או לצאת ממצב גלישה פרטית.</p><div class="row"><button class="go" data-a="close">הבנתי</button></div>`)}}catch(x){err('net')}
   b.forEach(x=>x.disabled=false)});
 const greet=async()=>{ // the owner gets a personal welcome on every sign-in and every visit
   if(!online||!db.token)return;let r;try{r=await rpc('hello')}catch(e){return}
   if(r.error){db.token='';keep();head();return people('היכנסו שוב כדי להמשיך.')}
-  db.role=r.role;keep();if(r.role!=='owner'||cur||!$('pane').hidden)return;const h=new Date().getHours();
+  db.role=r.role;sync(r);if(r.role!=='owner'||cur||!$('pane').hidden)return;const h=new Date().getHours();
   modal(`<svg viewBox="0 0 160 180" style="height:140px;display:block;margin:0 auto 6px">${nevet(6)}</svg><h2 style="text-align:center">${h<5?'לילה טוב':h<12?'בוקר טוב':h<18?'צהריים טובים':'ערב טוב'}, ${esc(r.name)}!</h2><p style="text-align:center">הגן הזה פורח בזכותך. ${r.players===1?'תלמיד אחד לומד':r.players+' תלמידים לומדים'} כאן אנגלית${r.notes?`, ו${r.notes===1?'הודעה חדשה אחת מחכה':'־'+r.notes+' הודעות חדשות מחכות'} לך`:''}.</p><div class="row" style="justify-content:center"><button class="go" data-a="close">לגן</button><button data-a="admin">דף הניהול</button></div>`);fx(523,659,784,1047)};
-const bye=()=>{if(db.now)delete db.players[db.now];db.now='';db.token='';db.role='';P=fresh();at=0;keep();map();people()};
+const stored=()=>{try{return JSON.parse(localStorage.getItem(KEY)).token===db.token}catch(e){return false}};
+const bye=()=>{if(db.now)delete db.players[db.now];db.now='';db.token='';db.role='';db.adj=0;db.epoch=0;P=fresh();at=0;keep();map();people()};
 $('box').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
   if(b.dataset.hat){P.hat=+b.dataset.hat;save();people()}else if('n' in b.dataset)enter(b.dataset.n,db.players[b.dataset.n]);
-  else if(a==='close')locked()?people():close();else if(a==='out'){rpc('logout').catch(()=>{});bye()}else if(a==='board')$('board').onclick();else if(a==='yes')bye();else if(a==='people')people();else if(a==='reg')people('',true);else if(a==='admin')location.href='admin';else if(a==='all'||a==='mine')board(a==='all');
+  else if(a==='close')locked()?people():close();else if(a==='out'){rpc('logout').catch(()=>{});bye()}else if(a==='board')$('board').onclick();else if(a==='yes')bye();else if(a==='people')people();else if(a==='reg')people('','register');else if(a==='login'||a==='staff')people('',a);else if(a==='admin')location.href='admin';else if(a==='all'||a==='mine')board(a==='all');
   else if(a==='del')modal(`<h2>למחוק את ${esc(db.now)}?</h2><p>כל הנקודות, הכוכבים והפרסים יימחקו. אי אפשר לשחזר אותם.</p>${online?'<form data-f="del"><label>סיסמה<input name="p" type="password" required autocomplete="current-password"></label><p id="err" role="alert"></p><div class="row"><button>מחיקה לתמיד</button><button type="button" class="go" data-a="people">ביטול</button></div></form>':'<div class="row"><button class="go" data-a="people">ביטול</button><button data-a="yes">מחיקה לתמיד</button></div>'}`)});
 $('who').onclick=()=>people();
+$('staff').onclick=()=>{location.href='admin'};
 $('exit').onclick=()=>{if(online){rpc('logout').catch(()=>{});return bye()}people()};
 $('board').onclick=()=>board(false);
 const board=async all=>{let info={};if(!online&&locked())return people();let rows;
@@ -247,9 +255,9 @@ addEventListener('pointerdown',()=>{if(db.music&&!tune)playMusic()},{once:true})
 let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{if(drag)return;if(cur){if(cur.phase===1){lay();cur.slots.forEach((t,i)=>{if(t&&t.lock)S.querySelector(`[data-s="${i}"]`).style.fill='#a8eaa0'})}else if(cur.phase>1.5)still()}else if(!$('map').hidden)map()},150)});
 
 /* ---------- Start ---------- */
-const start=s=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d==='object'){db.sound=d.sound!==false;db.music=!!d.music;db.token=typeof d.token==='string'?d.token:'';db.role=typeof d.role==='string'?d.role:'';for(const n of Object.keys(d.players||{}))if(goodName(n))db.players[n]=clean(d.players[n]);if(db.players[d.now])db.now=d.now}}catch(e){}
+const start=s=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d==='object'){db.sound=d.sound!==false;db.music=!!d.music;db.token=typeof d.token==='string'?d.token:'';db.role=typeof d.role==='string'?d.role:'';db.adj=d.adj|0;db.epoch=d.epoch|0;for(const n of Object.keys(d.players||{}))if(goodName(n))db.players[n]=clean(d.players[n]);if(db.players[d.now])db.now=d.now}}catch(e){}
   if(db.now){P=db.players[db.now];while(at<5&&isOpen(at+1))at++}
-  if(s&&s.at<6&&isOpen(s.at))at=s.at;map();if(locked())people();else{if(s&&WORDS[s.k])open(s.k);push();greet()}};
+  if(s&&s.at<6&&isOpen(s.at))at=s.at;map();const want=location.hash==='#staff';if(want)history.replaceState(null,'',location.pathname);if(locked())people(want?'':undefined,want?'staff':undefined);else{if(s&&WORDS[s.k])open(s.k);push();greet()}};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({at,k:cur&&cur.phase<4?cur.o.w:''}));
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);

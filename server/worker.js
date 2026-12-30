@@ -10,6 +10,20 @@ const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L
 const makeCode = () => { let c = ''; while (c.length < 6) { const x = crypto.getRandomValues(new Uint8Array(1))[0]; if (x < 248) c += ABC[x % 31]; } return c; };
 const plainCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const groupName = s => { const n = tidy(s); return n.length >= 1 && n.length <= 30 && !/[<>&"\\]/.test(n) ? n : ''; };
+// What the owner can switch on or off for each manager, for good or until a date.
+// perms holds {name: {on, until}}; after `until` passes, the switch flips back by itself.
+const PERMS = { enter: 1, groups: 1, pass: 1, edit: 1, move: 1, remove: 1, points: 0, all: 0 };
+const allowed = (me, k) => {
+  if (me.role === 'owner') return true;
+  if (me.role !== 'admin') return false;
+  let x; try { x = JSON.parse(me.perms || '{}')[k]; } catch { x = null; }
+  if (!x) return !!PERMS[k];
+  return x.until && x.until <= Date.now() ? !x.on : x.on;
+};
+const switches = me => { // for the page: is it on, and until when
+  let j; try { j = JSON.parse(me.perms || '{}'); } catch { j = {}; }
+  return Object.fromEntries(Object.keys(PERMS).map(k => [k, { on: allowed(me, k), until: j[k] && j[k].until > Date.now() ? j[k].until : 0 }]));
+};
 const DAY = 864e5, MINUTE = 6e4;
 
 const json = o => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -55,7 +69,9 @@ export class Garden extends DurableObject {
       create table if not exists groups(id integer primary key autoincrement, name text not null, pid integer not null, code text not null unique, open integer not null default 1, created integer not null);
       create table if not exists invites(hash text primary key, exp integer not null);
       create table if not exists notes(id integer primary key autoincrement, pid integer not null, name text not null, kind text not null, text text not null, status text not null default 'new', reply text not null default '', created integer not null);`);
-    if (!this.sql.exec('pragma table_info(players)').toArray().some(c => c.name === 'gid')) this.sql.exec('alter table players add column gid integer not null default 0');
+    const has = this.sql.exec('pragma table_info(players)').toArray().map(c => c.name);
+    for (const [c, t] of [['gid', 'integer not null default 0'], ['perms', "text not null default ''"], ['adj', 'integer not null default 0'], ['epoch', 'integer not null default 0']])
+      if (!has.includes(c)) this.sql.exec(`alter table players add column ${c} ${t}`);
   }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
   busy(key, max, ms) { // simple limit against floods
@@ -74,10 +90,11 @@ export class Garden extends DurableObject {
   async enter(id) {
     const t = random(24), now = Date.now();
     this.sql.exec('delete from sessions where exp<?', now);
-    this.sql.exec('insert into sessions values(?,?,?)', await sha(t), id, now + 180 * DAY);
+    const h = await sha(t), p = this.one('select name,role,state,adj,epoch from players where id=?', id);
+    if (!p) return { error: 'login' };
+    this.sql.exec('insert into sessions values(?,?,?)', h, id, now + (p.role === 'player' ? 180 : 14) * DAY);
     this.sql.exec('update players set fails=0,until=0,seen=? where id=?', now, id);
-    const p = this.one('select name,role,state from players where id=?', id);
-    return { ok: true, token: t, name: p.name, role: p.role, state: clean(JSON.parse(p.state)) };
+    return { ok: true, token: t, name: p.name, role: p.role, state: clean(JSON.parse(p.state)), adj: p.adj, epoch: p.epoch };
   }
   async add(name, pass, role, state, gid = 0) {
     const salt = random(16), hash = await derive(pass, salt), now = Date.now(), s = clean(state);
@@ -109,7 +126,11 @@ export class Garden extends DurableObject {
     const a = path.startsWith('admin/') && Object.hasOwn(ADMIN, path.slice(6)) && ADMIN[path.slice(6)];
     if (!a) return new Response('Not found', { status: 404 });
     const me = await this.who(req);
-    if (!me || me.role === 'player') return json({ error: 'forbidden' });
+    if (!me) return json({ error: 'session' });
+    if (me.role === 'player') return json({ error: 'forbidden' });
+    if (!allowed(me, 'enter')) return json({ error: 'suspended' });
+    const need = NEEDS[path.slice(6)];
+    if (need && !allowed(me, need)) return json({ error: 'forbidden' });
     return json(await a.call(this, b, me));
   }
 }
@@ -133,22 +154,27 @@ const API = {
     const p = this.one('select * from players where key=?', tidy(b.name).toLowerCase()), now = Date.now();
     if (p && p.until > now) return { error: 'locked' };
     const h = await derive(String(b.pass || '').slice(0, 72), p ? p.salt : 'none');
-    if (p && same(h, p.hash)) return this.enter(p.id);
+    if (p && same(h, p.hash)) {
+      if (b.staff && p.role === 'player') return { error: 'nostaff' };
+      if (b.staff && !allowed(p, 'enter')) return { error: 'suspended' };
+      return this.enter(p.id);
+    }
     if (p) this.sql.exec('update players set until=case when fails>=9 then ? else 0 end, fails=case when fails>=9 then 0 else fails+1 end where id=?', now + 2 * MINUTE, p.id);
     return { error: 'login' };
   },
   async logout(b, ip, req) { const me = await this.who(req); if (me) this.sql.exec('delete from sessions where hash=?', me.session); return { ok: true }; },
   async save(b, ip, req) {
     const me = await this.who(req); if (!me) return { error: 'session' };
+    if ((b.epoch | 0) !== me.epoch) return { ok: true, adj: me.adj, epoch: me.epoch, state: clean(JSON.parse(me.state)) }; // progress was reset: the device takes the new state
     const s = merge(clean(JSON.parse(me.state)), b.state);
-    this.sql.exec('update players set state=?,points=?,seen=? where id=?', JSON.stringify(s), points(s), Date.now(), me.id);
-    return { ok: true };
+    this.sql.exec('update players set state=?,points=?,seen=? where id=?', JSON.stringify(s), Math.max(0, points(s) + me.adj), Date.now(), me.id);
+    return { ok: true, adj: me.adj, epoch: me.epoch };
   },
   // Greeting data for whoever is signed in
   async hello(b, ip, req) {
     const me = await this.who(req); if (!me) return { error: 'session' };
     this.sql.exec('update players set seen=? where id=?', Date.now(), me.id);
-    const o = { ok: true, name: me.name, role: me.role };
+    const o = { ok: true, name: me.name, role: me.role, adj: me.adj, epoch: me.epoch, staff: allowed(me, 'enter') };
     if (me.role === 'owner') { o.players = this.one("select count(*) n from players where role='player'").n; o.notes = this.one("select count(*) n from notes where status='new'").n; }
     return o;
   },
@@ -200,26 +226,47 @@ const API = {
 // A manager handles the pupils of the manager's own groups; the owner handles everyone except the owner
 const target = (g, b, me) => {
   const p = g.one('select p.id,p.role,p.gid,q.pid from players p left join groups q on q.id=p.gid where p.id=?', b.id | 0);
-  return p && p.role !== 'owner' && (me.role === 'owner' || p.role === 'player' && p.pid === me.id) ? p : null;
+  return p && p.role !== 'owner' && (me.role === 'owner' || p.role === 'player' && (p.pid === me.id || allowed(me, 'all'))) ? p : null;
 };
-const groupOf = (g, id, me) => { const x = g.one('select * from groups where id=?', id | 0); return x && (me.role === 'owner' || x.pid === me.id) ? x : null; };
+const groupOf = (g, id, me) => { const x = g.one('select * from groups where id=?', id | 0); return x && (me.role === 'owner' || x.pid === me.id || allowed(me, 'all')) ? x : null; };
 const NO = { error: 'forbidden' }, OK = { ok: true };
+const NEEDS = { hide: 'edit', rename: 'edit', pass: 'pass', move: 'move', remove: 'remove', points: 'points', reset: 'points', group_new: 'groups', group_name: 'groups', group_code: 'groups', group_open: 'groups', group_remove: 'groups' };
 const ADMIN = {
   async list(b, me) {
-    const own = me.role === 'owner';
+    const own = me.role === 'owner', wide = own || allowed(me, 'all') ? 1 : 0;
     return {
-      ok: true, me: me.name, role: me.role,
-      // only the person who runs a group ever receives its code
-      groups: this.sql.exec("select g.id,g.name,g.open,g.pid,g.code,p.name manager,(select count(*) from players x where x.gid=g.id and x.role='player') n from groups g left join players p on p.id=g.pid where ? or g.pid=? order by g.id", own ? 1 : 0, me.id).toArray()
-        .map(g => ({ id: g.id, name: g.name, open: g.open, n: g.n, manager: g.manager || '', mine: g.pid === me.id, code: g.pid === me.id ? g.code : '' })),
-      rows: this.sql.exec("select id,name,role,hidden,points,state,created,seen,gid from players where ? or (role='player' and gid in (select id from groups where pid=?)) order by role<>'owner',role<>'admin',points desc,name", own ? 1 : 0, me.id).toArray().map(r => ({ ...r, state: clean(JSON.parse(r.state)) })),
+      ok: true, me: me.name, role: me.role, can: switches(me),
+      // a group's code goes only to the person who runs it and to the owner
+      groups: this.sql.exec("select g.id,g.name,g.open,g.pid,g.code,p.name manager,(select count(*) from players x where x.gid=g.id and x.role='player') n from groups g left join players p on p.id=g.pid where ? or g.pid=? order by g.id", wide, me.id).toArray()
+        .map(g => ({ id: g.id, name: g.name, open: g.open, n: g.n, manager: g.manager || '', pid: g.pid, mine: g.pid === me.id, code: own || g.pid === me.id && allowed(me, 'groups') ? g.code : '' })),
+      rows: this.sql.exec("select id,name,role,hidden,points,state,created,seen,gid,perms from players where ? or (role='player' and (? or gid in (select id from groups where pid=?))) order by role<>'owner',role<>'admin',points desc,name", own ? 1 : 0, wide, me.id).toArray()
+        .map(({ perms, ...r }) => ({ ...r, state: clean(JSON.parse(r.state)), ...(own && r.role === 'admin' ? { can: switches({ role: 'admin', perms }) } : {}) })),
       notes: this.sql.exec('select id,name,kind,text,status,reply,created from notes where ? or pid=? order by id desc limit 200', own ? 1 : 0, me.id).toArray()
     };
   },
   async role(b, me) {
     const p = target(this, b, me); if (me.role !== 'owner' || !p) return NO;
+    if (!!b.admin === (p.role === 'admin')) return OK;
     if (!b.admin) this.handOver(p.id);
-    this.sql.exec('update players set role=?,gid=0 where id=?', b.admin ? 'admin' : 'player', p.id); return OK;
+    this.sql.exec("update players set role=?,gid=0,perms='' where id=?", b.admin ? 'admin' : 'player', p.id); return OK;
+  },
+  async perm(b, me) {
+    const p = target(this, b, me); if (me.role !== 'owner' || !p || p.role !== 'admin' || !Object.hasOwn(PERMS, b.perm)) return NO;
+    const until = Number(b.until) || 0, now = Date.now(); if (until && (until <= now || until > now + 730 * DAY)) return { error: 'until' };
+    let j; try { j = JSON.parse(this.one('select perms from players where id=?', p.id).perms || '{}'); } catch { j = {}; }
+    j[b.perm] = { on: !!b.on, until }; this.sql.exec('update players set perms=? where id=?', JSON.stringify(j), p.id); return OK;
+  },
+  async group_give(b, me) { // the previous manager knows the old code, so it is replaced
+    const g = groupOf(this, b.id, me), q = this.one("select id from players where id=? and role<>'player'", b.pid | 0);
+    if (me.role !== 'owner' || !g || !q) return NO; if (g.pid !== q.id) this.sql.exec('update groups set pid=?,code=? where id=?', q.id, this.newCode(), g.id); return OK;
+  },
+  async points(b, me) {
+    const p = target(this, b, me), n = Number(b.points); if (!p || p.role !== 'player') return NO; if (!Number.isInteger(n) || n < 0 || n > 9999) return { error: 'points' };
+    const s = clean(JSON.parse(this.one('select state from players where id=?', p.id).state)); this.sql.exec('update players set adj=?,points=? where id=?', n - points(s), n, p.id); return OK;
+  },
+  async reset(b, me) {
+    const p = target(this, b, me); if (!p || p.role !== 'player') return NO;
+    this.sql.exec("update players set state='{}',adj=0,points=0,epoch=epoch+1 where id=?", p.id); return OK;
   },
   async invite(b, me) {
     if (me.role !== 'owner') return NO;
@@ -233,8 +280,12 @@ const ADMIN = {
     this.sql.exec('update players set name=?,key=? where id=?', n, n.toLowerCase(), p.id); return OK;
   },
   async pass(b, me) { const p = target(this, b, me); if (!p) return NO; if (!goodPass(b.pass)) return { error: 'pass' }; await this.setPass(p.id, b.pass); return OK; },
-  async move(b, me) { const p = target(this, b, me), g = groupOf(this, b.gid, me); if (!p || p.role !== 'player' || !g) return NO; this.sql.exec('update players set gid=? where id=?', g.id, p.id); return OK; },
-  async remove(b, me) { const p = target(this, b, me); if (!p) return NO; this.handOver(p.id); this.sql.exec('delete from sessions where pid=?', p.id); this.sql.exec('delete from players where id=?', p.id); return OK; },
+  async move(b, me) { // one pupil or many; all of them move, or none
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : [b.id]).map(x => x | 0))].slice(0, 500), g = groupOf(this, b.gid, me);
+    if (!g || !ids.length || ids.some(id => { const p = target(this, { id }, me); return !p || p.role !== 'player'; })) return NO;
+    for (const id of ids) this.sql.exec('update players set gid=? where id=?', g.id, id); return OK;
+  },
+  async remove(b, me) { const p = target(this, b, me); if (!p) return NO; if (p.role === 'admin') this.handOver(p.id); this.sql.exec('delete from sessions where pid=?', p.id); this.sql.exec('delete from players where id=?', p.id); return OK; },
   async group_new(b, me) {
     const n = groupName(b.name); if (!n) return { error: 'group' };
     if (this.one('select count(*) n from groups where pid=?', me.id).n >= 40) return { error: 'busy' };
