@@ -100,18 +100,18 @@ const open=k=>{const o=WORDS[k];
 
 /* ---------- Step 1: riddle and letters ---------- */
 const S=$('stage');let raf=0;
-const HINT=['רמז: הציור','רמז: לשמוע','רמז: אות'];
+const HINT=['רמז: הציור','רמז: אות'];
 const phase=()=>{const c=cur,o=c.o;
   $('steps').innerHTML=['בונים','כותבים מהזיכרון'].map((t,i)=>`<span class="${i*2+2<c.phase?'ok':''}" aria-current="${i===(c.phase<3?0:c.phase<4?1:2)}">${t}</span>`).join('');
   const r=$('riddle');r.className=c.phase===3?'heb':'';r.dir='rtl';
   r.textContent=c.phase===1?o.q:c.phase===2?'הצלחתם!':c.phase===3?o.he:'כל הכבוד!';
-  $('hint').hidden=$('read').hidden=c.phase!==1;$('ask').hidden=c.phase!==3;$('next').hidden=c.phase!==2&&c.phase!==4;
+  $('hint').hidden=$('read').hidden=$('hear').hidden=c.phase!==1;$('ask').hidden=c.phase!==3;$('next').hidden=c.phase!==2&&c.phase!==4;
   $('key').style.display=c.phase===1?'':'none';
   if(c.phase===1){say('איך אומרים את זה באנגלית? גררו את האותיות. יש גם אותיות מיותרות!');peek()}
   if(c.phase===2){say('הביטו במילה וזכרו איך כותבים אותה. מיד היא תיעלם!');$('next').textContent='זכרתי, ממשיכים';$('next').focus({preventScroll:true})}
   if(c.phase===3){const i=$('ans');i.value='';i.dir='ltr';i.lang='en';i.placeholder='Write in English';say('עכשיו מהזיכרון: כתבו את המילה באנגלית.');i.focus({preventScroll:true})}
   hintLabel()};
-const hintLabel=()=>{$('hint').textContent=HINT[Math.min(cur.hints,2)]};
+const hintLabel=()=>{$('hint').textContent=HINT[Math.min(cur.hints,1)]};
 const say=t=>{$('say1').textContent=t};
 const peek=()=>{const full=cur.hints>0;$('key').innerHTML=`<defs><clipPath id="kh"><circle cx="200" cy="200" r="190"/></clipPath></defs><circle cx="200" cy="200" r="196" fill="#17324d"/><g clip-path="url(#kh)"><rect width="400" height="400" fill="#dff3f7"/><g transform="${full?'translate(40 50) scale(.8)':'translate(-60 -190) scale(1.8)'}">${blank(cur.o)}</g></g><circle cx="200" cy="200" r="190" fill="none" stroke="#ffc928" stroke-width="14"/>`};
 const lay=()=>{const c=cur,o=c.o,W=c.W=S.clientWidth,H=c.H=S.clientHeight,n=o.w.length,box=c.box=Math.min(92,(W-24)/n-6,H*.34),gap=6;
@@ -174,8 +174,9 @@ const finish=()=>{const c=cur,o=c.o,old=P.w[o.w];c.stars=Math.max(1,3-(c.hints>0
 $('next').onclick=()=>{if(cur.phase===2){cur.phase=3;phase();return still()}const w=WORLDS[at].words,i=w.indexOf(cur.o.w),n=[...w.slice(i+1),...w.slice(0,i)].find(k=>!done(k));n?open(n):map()};
 $('back').onclick=()=>{cancelAnimationFrame(raf);try{speechSynthesis.cancel()}catch(e){}map()};
 $('read').onclick=()=>speak(cur.o.q,true,true);
+$('hear').onclick=()=>speak(cur.o.w,true); // free: hearing the word costs no star
 $('hint').onclick=()=>{const c=cur;if(c.phase!==1)return;c.hints++;
-  if(c.hints===1){peek();say('הנה הציור המלא. מי זה?')}else if(c.hints===2){speak(c.o.w,true);say('הקשיבו למילה. אפשר ללחוץ שוב כדי לקבל אות.')}
+  if(c.hints===1){peek();say('הנה הציור המלא. אפשר ללחוץ שוב כדי לקבל אות.')}
   else{speak(c.o.w,true);const i=c.slots.findIndex((t,j)=>!t||t.c!==c.o.w[j]);if(i>=0){const x=c.slots[i];if(x){x.slot=-1;c.slots[i]=null;home(x)}
     let t=c.tiles.find(t=>t.c===c.o.w[i]&&t.slot<0)||c.tiles.find(t=>t.c===c.o.w[i]&&!t.lock&&c.o.w[t.slot]!==t.c);if(t){t.lock=true;S.querySelector(`[data-s="${i}"]`).style.fill='#a8eaa0';seat(t,i)}}}
   hintLabel()};
