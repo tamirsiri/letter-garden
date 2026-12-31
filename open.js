@@ -31,7 +31,7 @@ const letters=ws=>{const n={};for(const w of ws){const c={};for(const l of w)c[l
   for(const l of 'aeioutsrncdbhpgml')n[l]=n[l]||1;return K.shuffle(Object.entries(n).flatMap(([l,m])=>Array(m).fill(l)))};
 const area=()=>{const w=(bench.offsetWidth||260)/st.k,h=(bench.offsetHeight||120)/st.k;return{x0:st.bx-w/2,x1:st.bx+w/2,y0:st.by-h/2,y1:st.by+h/2}}; // the building place, in map units
 const inside=(x,y,a,m)=>x>a.x0-m&&x<a.x1+m&&y>a.y0-m&&y<a.y1+m;
-const free=(z,others)=>{const S=Object.values(seats()),R=st.L,lo=st.W/ZONES*z,hi=st.W/ZONES*(z+1),a=st.open?area():null,D=decors();
+const free=(z,others,span)=>{const S=Object.values(seats()),R=st.L,lo=span?span[0]:st.W/ZONES*z,hi=span?span[1]:st.W/ZONES*(z+1),a=st.open?area():null,D=decors();
   const ok=(x,y,d)=>x>R&&x<st.W-R&&y>200&&y<HIGH-R*.6&&!S.some(([a,b])=>Math.abs(X(a/1000)-x)<108+R*.45&&y>b-150-R*.4&&y<b+94+R*.45)&&!(a&&inside(x,y,a,R*.5))&&!D.some(o=>Math.hypot(X(o[1]/1000)-x,o[2]-y)<78+R*.4)&&!others.some(o=>Math.hypot(o.x-x,o.y-y)<R*d);
   for(const d of[1.9,1.4,1.05]){for(let i=0;i<160;i++){const x=lo+Math.random()*(hi-lo),y=210+Math.random()*750;if(ok(x,y,d))return[x,y]}}
   return[lo+Math.random()*(hi-lo),HIGH-R*.7]};
@@ -51,7 +51,7 @@ const fit=()=>{ // the bar under the map changed its height: draw again in the n
 const paint=()=>{const S=seats(),sc=SC[st.at],w=WORLDS[st.at],keep=st.scroll;$('ground').style.width=Math.round(st.W*st.k)+'px';
   art0.innerHTML=`<svg id="land" class="${w.words.every(ok1)?'alive':''}" viewBox="0 0 ${st.W} ${HIGH}" width="${Math.round(st.W*st.k)}" height="${Math.round(HIGH*st.k)}" role="group" aria-label="${esc(w.name)}"><defs>${DEF}</defs><g style="pointer-events:none">${sc.draw(st.W,X)}</g>
   <g id="seats">${w.words.map((k,i)=>place(k,S[k],i)).join('')}</g><g id="deco"></g><g id="lets"></g></svg>`;
-  deco();lets();tray();if(keep!==undefined)field.scrollLeft=keep;edges()};
+  deco();lets();tray();if(keep!==undefined)field.scrollLeft=keep;if(performance.now()<st.goalT)goTo(st.goal);edges()};
 const mine=w=>WORLDS[st.at].words.includes(w)&&!ok1(w); // a missing word that was made but is not in its place yet
 const deco=()=>{const D=K.editing()?[]:decors();$('deco').innerHTML=D.map(([w,x,y],i)=>{const o=thing(w),z=mine(w)?ART:OBJ;return o?`<g class="dec ${st.pick===i?'pick':''} ${mine(w)?'want':''}" data-dec="${i}" tabindex="0" role="button" aria-label="${w}, ${esc(o.he)}" transform="translate(${X(x/1000)} ${y})"><ellipse class="glow" rx="${230*z}" ry="${205*z}"/><g transform="scale(${z}) translate(-200 -180)">${y>520?'<ellipse cx="200" cy="340" rx="140" ry="18" fill="#17324d" opacity=".16"/>':''}<rect width="400" height="360" fill="transparent"/><g class="${mine(w)?'':'a-'+['bounce','sway','drift'][i%3]}">${art(o)}</g></g></g>`:''}).join('');tool()};
 const lets=()=>{if(K.editing()){$('lets').innerHTML='';return}$('lets').innerHTML=st.pool.map(t=>t.in?'':`<g class="let" data-l="${t.i}" tabindex="0" role="button" aria-label="האות ${t.c}" transform="translate(${t.x.toFixed(0)} ${t.y.toFixed(0)})"><circle r="${st.R}" fill="transparent"/><g class="bob" style="animation-delay:-${(t.i*.37)%3.4}s"><g transform="rotate(${(t.i*47)%25-12})">${lsvg(t,st.L)}</g></g></g>`).join('')};
@@ -62,7 +62,7 @@ const tray=()=>{const on=st.open&&!K.editing()&&!st.busy,n=st.sel&&!ok1(st.sel)?
   if(on){const w=bench.offsetWidth/2/st.k,h=bench.offsetHeight/2/st.k;st.bx=clampN(st.bx,w+6,st.W-w-6);st.by=clampN(st.by,h+(st.k?44/st.k:0),HIGH-h-6);bench.style.transform=`translate(${st.bx*st.k-bench.offsetWidth/2}px,${st.by*st.k-bench.offsetHeight/2}px)`}
   const full=WORLDS[st.at].words.every(ok1);$('again').hidden=!full;$('owchal').hidden=!full&&!K.boss();$('owchal').textContent=K.P().ch[st.at]?'אתגר שוב':'לאתגר!';$('owhint').hidden=!K.on('hint')||full;
   $('bagn').textContent=(K.P().s||[]).filter(w=>thing(w)).length;chart();fit()};
-const clearUnder=()=>{const a=area(),m=st.L*.3;let n=0;for(const t of st.pool)if(!t.in&&inside(t.x,t.y,a,m)){[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in));n++}if(n)lets()}; // letters never hide behind the building place
+const clearUnder=span=>{const a=area(),m=st.L*.3;let n=0;for(const t of st.pool)if(!t.in&&inside(t.x,t.y,a,m)){[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in),Array.isArray(span)?span:0);n++}if(n)lets()}; // letters never hide behind the building place
 const intoView=()=>{const v=view(),w=bench.offsetWidth/2/st.k+8/st.k;st.bx=clampN(st.bx,v.l+w,Math.max(v.l+w,v.r-w));tray()};
 const openAt=(x,y)=>{st.open=true;st.pick=-1;st.bx=x;st.by=y;tray();intoView();clearUnder();deco()};
 const nearby=()=>{ // a good place to build in what the child sees now
@@ -75,6 +75,18 @@ const guide=()=>{if(!st||$('map').hidden)return;const w=WORLDS[st.at],left=w.wor
   tell(K.editing()?'מצב עריכה: גררו מילה למקום אחר, או לחצו עליה כדי לערוך.':wait?`יצרתם ${wait[0]}! עכשיו גררו אותו אל המקום הריק שלו בנוף.`:st.rack.length?'לחצו "צרו!" והמילה תהפוך לחפץ בדיוק כאן.':st.sel&&!ok1(st.sel)?`${st.sel.length} אותיות. הקשיבו, ואספו אותן לפי הסדר.`:!left?(K.P().ch[st.at]?'הנוף הושלם! אפשר להמשיך להמציא מילים.':'כל החפצים במקום! עכשיו האתגר מחכה לכם.'):left===w.words.length?'משהו נעלם מהנוף! לחצו על רמקול כדי לשמוע מה חסר.':`עוד ${left===1?'חפץ אחד חסר':left+' חפצים חסרים'}. לחצו על רמקול.`)};
 const edges=()=>{const m=field.scrollWidth-field.clientWidth;$('goL').hidden=field.scrollLeft<8;$('goR').hidden=field.scrollLeft>m-8;const v=view(),e=$('win');if(e){e.style.left=v.l/st.W*100+'%';e.style.width=Math.min(100,(v.r-v.l)/st.W*100)+'%'}};
 const chart=()=>{const S=seats();$('mini').innerHTML='<b id="win"></b>'+Object.entries(S).map(([k,[x]])=>`<i class="${ok1(k)?'got':''}" style="left:${x/10}%"></i>`).join('')+(K.editing()?'':decors().filter(d=>mine(d[0])).map(d=>`<i class="made" style="left:${d[1]/10}%"></i>`).join(''));edges()};
+
+/* ---------- One empty place at a time: the game brings the child to it ---------- */
+const nextUp=from=>{const S=seats(),todo=WORLDS[st.at].words.filter(k=>!ok1(k)).sort((a,b)=>S[a][0]-S[b][0]);return decors().map(d=>d[0]).find(mine)||todo.find(k=>S[k][0]>(from??-1))||todo[0]};
+const focus=(k,say)=>{if(!k||st.busy)return;const[sx,y]=seats()[k],x=X(sx/1000),w=field.clientWidth/st.k,l=clampN(x-w/2,0,Math.max(0,st.W-w)),m=Math.max(st.R,54/st.k),span=[l+m,l+w-m];st.sel=k;
+  field.querySelectorAll('.seat').forEach(e=>e.classList.toggle('sel',e.dataset.seat===k));
+  if(!decors().some(d=>d[0]===k)){st.open=true;st.pick=-1;st.bx=x;st.by=y;tray();const h=bench.offsetHeight/st.k,D=decors(),low=y+110+h/2,high=y-150-h/2,busy=q=>D.filter(d=>Math.abs(X(d[1]/1000)-x)<240&&Math.abs(d[2]-q)<h/2+70).length+(q+h/2>HIGH-4||q-h/2<90?5:0);
+    st.by=busy(high)<busy(low)?high:low;tray();clearUnder(span);gather(k,span);deco()}else tray();
+  goTo(x);if(say)speak(k);guide()};
+const gather=(k,span)=>{ // the letters this word needs are all in sight, so nobody has to search for them
+  const n={};let moved=0;for(const c of k)n[c]=(n[c]||0)+1;for(const i of st.rack)n[st.pool[i].c]--;
+  for(const c in n){const all=st.pool.filter(t=>!t.in&&t.c===c),seen=all.filter(t=>t.x>span[0]&&t.x<span[1]).length;for(const t of all.filter(t=>!(t.x>span[0]&&t.x<span[1])).slice(0,Math.max(0,n[c]-seen))){[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in),span);moved++}}
+  if(moved)lets()};
 
 /* ---------- Building ---------- */
 const take=(i,pos=st.rack.length)=>{const t=st.pool[i];if(t.in||st.busy)return;if(st.rack.length>=12)return tell('אפשר עד 12 אותיות במילה.',3000);nearby();t.in=true;st.pick=-1;st.t0=st.t0||Date.now();st.rack.splice(pos,0,i);note(330+st.rack.length*40,0,.12);lets();tray();if(st.bx-bench.offsetWidth/2/st.k<view().l||st.bx+bench.offsetWidth/2/st.k>view().r)intoView();clearUnder();tool()};
@@ -119,10 +131,10 @@ const setDown=(i,p)=>{const D=decors(),d=D[i],w=d[0],k=seatAt(p),o=thing(w);st.p
   d[1]=Math.round(p[0]/st.W*1000);d[2]=Math.round(clampN(p[1],110,930));fx(392);K.save();deco();chart();if(mine(w))guide()};
 const win=k=>{const h=st.hints[k]||0,[x,y]=seats()[k];if(st.redo)st.redo.delete(k);const s=Math.max(1,3-(h>0)-(st.miss>1)),msg=K.seal(k,s,st.miss,Date.now()-(st.t0||Date.now()));st.miss=0;st.t0=0;st.sel=null;st.pick=-1;st.scroll=field.scrollLeft;paint();
   const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML=K.confetti(X(x/1000),y,120);$('land').append(g);setTimeout(()=>g.remove(),1500);fx(523,659,784,1047);speak(k);
-  const w=WORLDS[st.at];if(w.words.every(ok1)){fx(523,659,784,1047,1319,1568);tell(msg+' כל הנוף התעורר לחיים!',6000)}else tell(msg,4500);K.tabs()};
-const goTo=x=>field.scrollTo({left:x*st.k-field.clientWidth/2,behavior:calm?'auto':'smooth'});
+  const w=WORLDS[st.at];if(w.words.every(ok1)){fx(523,659,784,1047,1319,1568);tell(msg+' כל הנוף התעורר לחיים!',6000);if(tut)tutEnd()}else{tell(msg,4500);const me=st,from=seats()[k][0];if(tut)tut.done=true;setTimeout(()=>{if(st===me&&!st.busy&&!K.editing()&&!$('map').hidden&&!st.rack.length){focus(nextUp(from),true);if(tut)tutLast()}},calm?0:1900)}K.tabs()};
+const goTo=x=>{st.goal=x;st.goalT=performance.now()+900;field.scrollTo({left:x*st.k-field.clientWidth/2,behavior:calm?'auto':'smooth'})};
 const listen=k=>{if(st.busy)return;const i=st.pick,d=decors()[i];if(d&&d[0]===k&&!ok1(k)){const[x,y]=seats()[k];return setDown(i,[X(x/1000),y])} // the chosen object, and then a press on its place
-  speak(k,true);if(ok1(k))return tell(`${k}, ${WORDS[k].he}`,3000);st.sel=k;field.querySelectorAll('.seat').forEach(e=>e.classList.toggle('sel',e.dataset.seat===k));tray();guide()};
+  if(tut&&k===tut.k)tut.heard=true;speak(k,true);if(ok1(k))return tell(`${k}, ${WORDS[k].he}`,3000);focus(k)};
 const hint=()=>{if(st.busy)return;const D=decors(),todo=WORLDS[st.at].words.filter(k=>!ok1(k)),w0=D.findIndex(d=>mine(d[0]));if(!todo.length)return;
   if(w0>=0){const k=D[w0][0];st.hints[k]=(st.hints[k]||0)+1;goTo(X(seats()[k][0]/1000));field.querySelectorAll('.seat').forEach(e=>e.classList.toggle('sel',e.dataset.seat===k));return tell(`כאן המקום של ${k}. גררו אותו לכאן.`,5000)}
   if(!st.sel||ok1(st.sel)){st.sel=todo[0];goTo(X(seats()[st.sel][0]/1000));listen(st.sel);return tell('משהו חסר כאן. לחצו שוב על רמז כדי לראות את הצורה.',5000)}
@@ -175,19 +187,62 @@ for(const[id,d]of[['goL',-1],['goR',1]]){const b=$(id);let run=0,w=0,long=false;
 {const m=$('mini');let on=false;const to=e=>{const r=m.getBoundingClientRect();field.scrollLeft=(e.clientX-r.left)/r.width*st.W*st.k-field.clientWidth/2}; // the bar is dragged like a slider
   m.addEventListener('pointerdown',e=>{if(!st)return;cancelAnimationFrame(glide);on=true;m.setPointerCapture(e.pointerId);to(e)});m.addEventListener('pointermove',e=>{if(on)to(e)});for(const k of['pointerup','pointercancel'])m.addEventListener(k,()=>on=false)}
 $('make').onclick=create;$('clear').onclick=()=>{if(st.rack.length)return empty();st.open=false;tray();guide()};$('apart').onclick=apart;$('away').onclick=away;$('owhint').onclick=hint;$('bag').onclick=bag;$('owchal').onclick=K.quiz;
-$('again').onclick=()=>{st.redo=new Set(WORLDS[st.at].words);st.hints={};st.shown={};st.sel=null;st.miss=0;paint();guide()};
+$('again').onclick=()=>{st.redo=new Set(WORLDS[st.at].words);st.hints={};st.shown={};st.sel=null;st.miss=0;paint();focus(nextUp(),true)};
 const act=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const l=e.target.closest('.let'),s=e.target.closest('.seat'),d=e.target.closest('.dec'),b=e.target.closest('.rt');if(!l&&!s&&!d&&!b)return;e.preventDefault();e.stopPropagation();if(l)take(+l.dataset.l);else if(s)K.editing()?K.edit(s.dataset.seat):listen(s.dataset.seat);else if(d){st.pick=+d.dataset.dec;speak(decors()[st.pick][0],true);deco();$('apart').focus()}else back(+b.dataset.r)};
 field.addEventListener('keydown',act);
 addEventListener('keydown',e=>{if(!st||st.busy||!K.active()||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
   if(e.key==='Backspace'&&st.rack.length)return back(st.rack.length-1);if(e.key==='Enter'&&e.target.tagName!=='BUTTON'&&!e.target.closest('g'))return create();
   if(e.key==='ArrowLeft')return go(-1);if(e.key==='ArrowRight')return go(1);const c=/^Key[A-Z]$/.test(e.code)?e.code[3].toLowerCase():'',t=c&&nearest(c);if(t)take(t.i)});
 
+/* ---------- The guide: a finger that goes to the next thing to do, and a little fox who explains it ---------- */
+const TUT='letter-garden-guide';let tut=null,help=null,idle=performance.now(),hx=0,hy=0,hrun=0,fx1=-999,fy1=0,fw=0;
+const taughtList=()=>{try{return JSON.parse(localStorage.getItem(TUT))||[]}catch(e){return[]}};
+const taught=()=>taughtList().includes(K.name());
+const tutStart=k=>{tut={k,heard:false,said:'',done:false};help=null;handGo()};
+const tutLast=()=>{tut.last=performance.now()};
+const tutEnd=()=>{tut=null;try{localStorage.setItem(TUT,JSON.stringify([...new Set([...taughtList(),K.name()])].slice(-60)))}catch(e){}handOff();guide()};
+const inView=x=>{const v=view();return x>v.l+st.R*.5&&x<v.r-st.R*.5};
+const step1=()=>{ // {at: selector, to: selector for a drag, text}
+  if(st.busy)return null;const k=tut?tut.k:st.sel,D=decors(),i=D.findIndex(d=>mine(d[0]));
+  if(tut&&tut.last)return{at:`[data-seat="${st.sel}"] .horn`,text:'כל הכבוד, ככה יוצרים! עכשיו תורכם. הקשיבו ובנו לבד, ואם תיתקעו אני כאן.'};
+  if(tut&&tut.done)return null;
+  if(i>=0)return{at:`[data-dec="${i}"] rect`,to:`[data-seat="${D[i][0]}"] .halo`,x:X(D[i][1]/1000),text:tut?'קסם! המילה הפכה לחפץ. עכשיו גררו אותו אל העיגול הזוהר.':'גררו את החפץ אל המקום הריק שלו.'};
+  if(!k||ok1(k))return K.P().ch[st.at]||$('owchal').hidden?null:{at:'#owchal',text:'הכול במקום! לחצו כאן לאתגר.'};
+  const horn1={at:`[data-seat="${k}"] .horn`,x:X(seats()[k][0]/1000)},w=st.rack.map(i=>st.pool[i].c).join('');
+  if(!tut){if(!st.rack.length)return{...horn1,text:'לחצו על הרמקול ושמעו מה חסר כאן.'};return w.length>=k.length?{at:'#make',text:'מוכנים? לחצו "צרו!"'}:{at:K.on('hint')?'#owhint':'#bench',text:K.on('hint')?'נתקעתם? לחצו על רמז.':'המשיכו לאסוף אותיות.'}}
+  if(!tut.heard)return{...horn1,text:'שלום, אני שושו השועל! משהו חסר כאן. לחצו על הרמקול ותשמעו מה.'};
+  let n=0;while(n<w.length&&w[n]===k[n])n++;
+  if(n<w.length)return{at:`[data-r="${n}"]`,text:'האות הזאת לא מתאימה כאן. לחצו עליה כדי להחזיר אותה.'};
+  if(n===k.length)return{at:'#make',text:'המילה מוכנה! לחצו "צרו!" וראו מה קורה.'};
+  const t=nearest(k[n]);if(!t)return null;return{at:`[data-l="${t.i}"]`,x:t.x,text:n?`יופי! עכשיו לחצו על האות ${k[n]}`:`שמעתם? המילה מתחילה באות ${k[0]}. לחצו עליה!`,quiet:true}};
+const handOff=()=>{cancelAnimationFrame(hrun);hrun=0;help=null;$('hand').hidden=true;$('fox').hidden=true;$('bubble').classList.remove('off')};
+const handGo=()=>{if(hrun)return;const f0=field.getBoundingClientRect();hx=f0.left+f0.width/2;hy=f0.bottom-30;let t0=performance.now(),last='';
+  const mid=s=>{const e=s&&document.querySelector(s);if(!e||e.closest('[hidden]'))return null;const r=e.getBoundingClientRect();return r.width?[r.left+r.width/2,r.top+r.height/2]:null};
+  const run=now=>{hrun=requestAnimationFrame(run);const on=(tut||help)&&K.active()&&!(drag&&drag.go),s=on?step1():null,a=s&&mid(s.at),H=$('hand'),F=$('fox');
+    if(tut&&tut.last&&now-tut.last>7000)return tutEnd();
+    if(!a){H.hidden=F.hidden=true;$('bubble').classList.toggle('off',!!tut&&!st.busy&&!tut.done);last='';return}
+    const key=s.at+s.text;if(key!==last){last=key;t0=now;$('foxt').textContent=s.text;$('foxskip').hidden=!tut;if(tut&&tut.said!==s.text){tut.said=s.text;if(!s.quiet)speak(s.text,false,true)}if(s.x!==undefined&&!inView(s.x))goTo(s.x)}
+    let[x,y]=a,press=0;const c=s.to&&mid(s.to),T=(now-t0)/1000;
+    if(c){const q=(T%2.4)/2.4,m=step(.18,.72,q);x+=(c[0]-x)*m;y+=(c[1]-y)*m;press=q>.1&&q<.8?1:0;if(calm){[x,y]=c}}else press=calm?0:Math.max(0,Math.sin(T*4.2))**2;
+    const g=calm?1:c&&T>.6?.5:.16;hx+=(x-hx)*g;hy+=(y-hy)*g;H.hidden=F.hidden=false;H.style.transform=`translate(${hx-13}px,${hy-4+(1-press)*9}px) scale(${1-press*.1})`;
+    const f=field.getBoundingClientRect(),w=F.offsetWidth,h=F.offsetHeight,X1=clampN(a[0]-w/2,6,innerWidth-w-6),boxes=[bench,document.querySelector('.seat.sel .halo'),...(c?[document.querySelector(s.at),document.querySelector(s.to)]:[])].filter(e=>e&&!e.closest('[hidden]')).map(e=>e.getBoundingClientRect()),
+      over=y=>boxes.reduce((n,r)=>n+Math.max(0,Math.min(X1+w,r.right)-Math.max(X1,r.left))*Math.max(0,Math.min(y+h,r.bottom)-Math.max(y,r.top)),0)+(y<f.top-34||y+h>innerHeight-4?1e6:0)+(y<a[1]+10&&y+h>a[1]-24?5e5:0),
+      top=[a[1]-h-34,f.top+4,Math.max(a[1],c?c[1]:0)+80,f.bottom-h-4].reduce((b,y)=>over(y)<over(b)-60?y:b);
+    if(Math.hypot(X1-fx1,top-fy1)>16||w!==fw){fx1=X1;fy1=top;fw=w;F.style.transform=`translate(${X1}px,${top}px)`}$('bubble').classList.add('off')};
+  hrun=requestAnimationFrame(run)};
+const busyNow=()=>{idle=performance.now();if(help&&!tut)handOff()};
+for(const k of['pointerdown','keydown','wheel'])addEventListener(k,busyNow,{capture:true,passive:true});
+setInterval(()=>{if(!st||tut||help||st.busy||drag||!K.active()||document.hidden||performance.now()-idle<11000)return;const s=step1();if(!s)return;if(s.x!==undefined&&!inView(s.x))goTo(s.x);help=true;handGo()},1000); // nobody stays stuck: after a while the finger shows what to do
+$('foxskip').onclick=()=>{if(tut)tutEnd()};
+$('help').onclick=()=>{if(!st||st.busy)return;const k=nextUp();if(!k)return tell('הכול כבר במקום! אפשר לשחק שוב או לעבור עולם.',4000);if(st.rack.length)empty();focus(k);tutStart(k)};
+
 return{
   show(at){const ws=WORLDS[at].words,sig=at+':'+ws.join();if(st&&st.after)st.after();
-    if(!st||st.sig!==sig){stop();st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
+    if(!st||st.sig!==sig){stop();handOff();if(tut)tut=null;st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
     else{const W=st.W,L=st.L;sizeUp();if(st.W!==W){for(const t of st.pool)t.x*=st.W/W;st.bx*=st.W/W}if(Math.abs(st.L-L)>12)for(const t of st.pool)if(!t.in)[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in&&o.i<t.i))}
-    st.pick=Math.min(st.pick,decors().length-1);paint();guide()},
-  hide(){if(st&&st.after)st.after();stop();clearTimeout(bub);$('ghost').hidden=true;drag=null},
+    st.pick=Math.min(st.pick,decors().length-1);paint();guide();this.wake()},
+  wake(){if(!st||st.begun||!K.active())return;st.begun=true;const k=nextUp();if(!k)return;const first=!taught();focus(k,!first);if(first)tutStart(k)},
+  hide(){if(st&&st.after)st.after();stop();handOff();clearTimeout(bub);$('ghost').hidden=true;drag=null},
   gift(g){if(g>0)tell(`הפתעה! עוד ${g===1?'נקודה אחת':g+' נקודות'} על המהירות.`,4000)},
   moved:()=>moved,settled(){moved={}},dict,list,thing};
 };
