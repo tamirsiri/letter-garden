@@ -57,7 +57,7 @@ const sync=r=>{ // the server's score is the one that counts; words finished mea
 const GAME='letter-garden-game';
 const take=x=>{try{apply(x)}catch(e){apply({rev:x.rev,game:{}})}};
 const pull=async()=>{ // a new version waits until a challenge is finished
-  if(!online)return;try{const r=await rpc('game');if(!r.ok||r.rev===(next1||live).rev)return;try{localStorage.setItem(GAME,JSON.stringify({rev:r.rev,game:r.game}))}catch(e){}next1=r;if(!$('map').hidden)map();const f=$('box').querySelector('[data-f=join]');if(f&&!f.n.value&&!f.contains(document.activeElement))people(joinMsg);else if(f)$('box').querySelector('[data-hello]').textContent=TEXT.hello}catch(e){}};
+  if(!online)return;try{const r=await rpc('game');if(!r.ok||r.rev===(next1||live).rev)return;try{localStorage.setItem(GAME,JSON.stringify({rev:r.rev,game:r.game}))}catch(e){}next1=r;if(!$('map').hidden)map();const f=$('box').querySelector('[data-f=join]');if(f&&!f.n.value&&document.activeElement.tagName!=='INPUT')people(joinMsg);else if(f)$('box').querySelector('[data-hello]').textContent=TEXT.hello}catch(e){}};
 const earned=(n,g)=>`קיבלתם ${n} נקודות${g>0?`, ועוד הפתעה של ${g===1?'נקודה אחת':g+' נקודות'}!`:'.'}`;
 let pushing=false,dirty=false,gift=null,ow=null;
 const push=async()=>{ // one save at a time; the newest state always goes last
