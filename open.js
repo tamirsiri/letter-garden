@@ -4,7 +4,7 @@
 window.OPEN_WORLD=K=>{
 const {$,WORDS,WORLDS,make,esc,speak,fx,note,trace,cells,base,tone,drawn,blank,G,mix,step}=K,SC=window.SCENES,calm=K.calm,HIGH=1000;
 const field=$('field'),art0=$('art'),bench=$('bench'),rack=$('rack'),fly=$('fly'),ART=.5,OBJ=.4,WIDE=4800;
-let st=null,drag=null,raf=0,moved={};
+let st=null,drag=null,raf=0,auto=0,moved={};
 
 /* ---------- Surprise words ---------- */
 const PAL=[['#ffd23f','#ffe98a','#c2461f'],['#8fd0ff','#d2ecff','#1f5fa8'],['#ff9ec4','#ffd0e2','#b02a6e'],['#a4e268','#d2f5ae','#2c7a35'],['#ffb060','#ffd9a8','#9a4a16'],['#c9b0ff','#e6dbff','#5a2bb0']],SH=['ball','sign','flag','cloud','boat','arch'];
@@ -31,20 +31,21 @@ const letters=ws=>{const n={};for(const w of ws){const c={};for(const l of w)c[l
   for(const l of 'aeioutsrncdbhpgml')n[l]=n[l]||1;return K.shuffle(Object.entries(n).flatMap(([l,m])=>Array(m).fill(l)))};
 const area=()=>{const w=(bench.offsetWidth||260)/st.k,h=(bench.offsetHeight||120)/st.k;return{x0:st.bx-w/2,x1:st.bx+w/2,y0:st.by-h/2,y1:st.by+h/2}}; // the building place, in map units
 const inside=(x,y,a,m)=>x>a.x0-m&&x<a.x1+m&&y>a.y0-m&&y<a.y1+m;
-const free=(z,others)=>{const S=Object.values(seats()),R=st.L,lo=st.W/ZONES*z,hi=st.W/ZONES*(z+1),sp=K.shuffle(SC[st.at].spots.map(([x,y])=>[X(x/1000),y]).filter(([x])=>x>lo&&x<hi)),a=st.open?area():null,D=decors();
+const free=(z,others)=>{const S=Object.values(seats()),R=st.L,lo=st.W/ZONES*z,hi=st.W/ZONES*(z+1),a=st.open?area():null,D=decors();
   const ok=(x,y,d)=>x>R&&x<st.W-R&&y>200&&y<HIGH-R*.6&&!S.some(([a,b])=>Math.abs(X(a/1000)-x)<108+R*.45&&y>b-150-R*.4&&y<b+94+R*.45)&&!(a&&inside(x,y,a,R*.5))&&!D.some(o=>Math.hypot(X(o[1]/1000)-x,o[2]-y)<78+R*.4)&&!others.some(o=>Math.hypot(o.x-x,o.y-y)<R*d);
-  for(const d of[1.9,1.4,1.05]){for(const[x,y]of sp)if(ok(x,y,d))return[x,y];for(let i=0;i<160;i++){const x=lo+Math.random()*(hi-lo),y=210+Math.random()*750;if(ok(x,y,d))return[x,y]}}
+  for(const d of[1.9,1.4,1.05]){for(let i=0;i<160;i++){const x=lo+Math.random()*(hi-lo),y=210+Math.random()*750;if(ok(x,y,d))return[x,y]}}
   return[lo+Math.random()*(hi-lo),HIGH-R*.7]};
 const glyph=(l,s)=>{const g=G[l];return trace(l,(u,v)=>[(u-.5)*g[0]*s,mix(g[1],g[2],v)*s+s*.26])};
 const TINT=['#ffd23f','#ff9d8d','#8fd0ff','#b5f0a0','#e3c8ff'];
-const lsvg=(t,s)=>{const d=glyph(t.c,s);return`<path d="${d}" transform="translate(0 ${s*.055})" fill="#17324d" stroke="#17324d" stroke-width="${s*.1}" stroke-linejoin="round"/><path d="${d}" fill="${TINT[t.i%5]}"/>`};
+const SIDE=['#c98200','#c2453a','#2a74b8','#3f9440','#7a4fc0'];
+const lsvg=(t,s)=>{const d=glyph(t.c,s),n=t.i%5,w=s*.055;return`<path d="${d}" transform="translate(0 ${s*.1})" fill="${SIDE[n]}" stroke="${SIDE[n]}" stroke-width="${w}" stroke-linejoin="round"/><path d="${d}" fill="${SIDE[n]}" stroke="${SIDE[n]}" stroke-width="${s*.035}" stroke-linejoin="round"/><path d="${d}" fill="${TINT[n]}"/><path d="${d}" fill="url(#sheen)"/>`}; // a soft toy letter: a side, a round face and a shine
 const view=()=>({l:field.scrollLeft/st.k,r:(field.scrollLeft+field.clientWidth)/st.k});
 
 /* ---------- Drawing the world ---------- */
 const DEF='<filter id="shade" x="-10%" y="-10%" width="120%" height="120%"><feFlood flood-color="#17324d" flood-opacity=".5"/><feComposite in2="SourceAlpha" operator="in" result="a"/><feMorphology in="SourceAlpha" operator="dilate" radius="5" result="b"/><feFlood flood-color="#fff" flood-opacity=".95"/><feComposite in2="b" operator="in" result="c"/><feComposite in="c" in2="SourceAlpha" operator="out" result="d"/><feMerge><feMergeNode in="a"/><feMergeNode in="d"/></feMerge></filter>';
 const horn='<circle r="38" fill="#fffdf4" stroke="#17324d" stroke-width="6"/><path d="M-18 -8H-8L6 -20V20L-8 8H-18Z" fill="#17324d"/><path d="M14 -11q9 11 0 22M21 -18q15 18 0 36" fill="none" stroke="#17324d" stroke-width="5" stroke-linecap="round"/>';
 const place=(k,[x,y],i)=>{const o=WORDS[k],on=ok1(k)||K.editing(),tw=k.length*21+38,cx=X(x/1000);
-  return`<g class="seat ${on?'full':''} ${st.sel===k?'sel':''}" data-seat="${k}" tabindex="0" role="button" aria-label="${K.editing()?`הזזה ועריכה: ${k}`:on?`${k}, ${esc(o.he)}`:`צללית ${i+1}: השמעת המילה`}" transform="translate(${cx} ${y})"><rect class="halo" x="-112" y="-102" width="224" height="204" rx="28"/><g transform="scale(${ART}) translate(-200 -180)">${on?`<g class="${o.an?'a-'+o.an:''}">${art(o)}</g>`:`<g filter="url(#shade)">${blank(o)}</g>`}</g>${on?`<g class="tag2" transform="translate(0 -114)"><rect x="${-tw/2}" y="-25" width="${tw}" height="44" rx="15"/><text y="8">${k}</text></g>`:`<g class="horn" transform="translate(0 -116) scale(${clampN(15/st.k/38,.8,1.25)})">${horn}</g>`}</g>`};
+  return`<g class="seat ${on?'full':''} ${st.sel===k?'sel':''}" data-seat="${k}" tabindex="0" role="button" aria-label="${K.editing()?`הזזה ועריכה: ${k}`:on?`${k}, ${esc(o.he)}`:`מקום ריק ${i+1}: השמעת המילה`}" transform="translate(${cx} ${y})"><rect class="halo" x="-112" y="-102" width="224" height="204" rx="28"/><g transform="scale(${ART}) translate(-200 -180)">${on?`${y>450?'<ellipse cx="200" cy="336" rx="150" ry="20" fill="#17324d" opacity=".16"/>':''}<g class="${o.an?'a-'+o.an:''}">${art(o)}</g>`:st.shown[k]?`<g filter="url(#shade)">${blank(o)}</g>`:`<circle class="empty0" cx="200" cy="180" r="178"/><circle class="ring0" cx="200" cy="180" r="128"/>`}</g>${on?`<g class="tag2" transform="translate(0 -114)"><rect x="${-tw/2}" y="-25" width="${tw}" height="44" rx="15"/><text y="8">${k}</text></g>`:`<g class="horn" transform="translate(0 ${st.shown[k]?-116:0}) scale(${clampN((st.shown[k]?15:19)/st.k/38,.8,1.35)})">${horn}</g>`}</g>`};
 const fit=()=>{ // the bar under the map changed its height: draw again in the new size
   if(st.h===field.clientHeight||st.fitting)return;st.fitting=true;sizeUp();st.scroll=field.scrollLeft;paint();st.fitting=false};
 const paint=()=>{const S=seats(),sc=SC[st.at],w=WORLDS[st.at],keep=st.scroll;$('ground').style.width=Math.round(st.W*st.k)+'px';
@@ -52,7 +53,7 @@ const paint=()=>{const S=seats(),sc=SC[st.at],w=WORLDS[st.at],keep=st.scroll;$('
   <g id="seats">${w.words.map((k,i)=>place(k,S[k],i)).join('')}</g><g id="deco"></g><g id="lets"></g></svg>`;
   deco();lets();tray();if(keep!==undefined)field.scrollLeft=keep;edges()};
 const mine=w=>WORLDS[st.at].words.includes(w)&&!ok1(w); // a missing word that was made but is not in its place yet
-const deco=()=>{const D=K.editing()?[]:decors();$('deco').innerHTML=D.map(([w,x,y],i)=>{const o=thing(w),z=mine(w)?ART:OBJ;return o?`<g class="dec ${st.pick===i?'pick':''} ${mine(w)?'want':''}" data-dec="${i}" tabindex="0" role="button" aria-label="${w}, ${esc(o.he)}" transform="translate(${X(x/1000)} ${y})"><ellipse class="glow" rx="${230*z}" ry="${205*z}"/><g transform="scale(${z}) translate(-200 -180)"><rect width="400" height="360" fill="transparent"/><g class="${mine(w)?'':'a-'+['bounce','sway','drift'][i%3]}">${art(o)}</g></g></g>`:''}).join('');tool()};
+const deco=()=>{const D=K.editing()?[]:decors();$('deco').innerHTML=D.map(([w,x,y],i)=>{const o=thing(w),z=mine(w)?ART:OBJ;return o?`<g class="dec ${st.pick===i?'pick':''} ${mine(w)?'want':''}" data-dec="${i}" tabindex="0" role="button" aria-label="${w}, ${esc(o.he)}" transform="translate(${X(x/1000)} ${y})"><ellipse class="glow" rx="${230*z}" ry="${205*z}"/><g transform="scale(${z}) translate(-200 -180)">${y>520?'<ellipse cx="200" cy="340" rx="140" ry="18" fill="#17324d" opacity=".16"/>':''}<rect width="400" height="360" fill="transparent"/><g class="${mine(w)?'':'a-'+['bounce','sway','drift'][i%3]}">${art(o)}</g></g></g>`:''}).join('');tool()};
 const lets=()=>{if(K.editing()){$('lets').innerHTML='';return}$('lets').innerHTML=st.pool.map(t=>t.in?'':`<g class="let" data-l="${t.i}" tabindex="0" role="button" aria-label="האות ${t.c}" transform="translate(${t.x.toFixed(0)} ${t.y.toFixed(0)})"><circle r="${st.R}" fill="transparent"/><g class="bob" style="animation-delay:-${(t.i*.37)%3.4}s"><g transform="rotate(${(t.i*47)%25-12})">${lsvg(t,st.L)}</g></g></g>`).join('')};
 /* The building place stands on the map, wherever the child wants it */
 const tray=()=>{const on=st.open&&!K.editing()&&!st.busy,n=st.sel&&!ok1(st.sel)?st.sel.length:3;bench.hidden=!on;
@@ -124,8 +125,9 @@ const listen=k=>{if(st.busy)return;const i=st.pick,d=decors()[i];if(d&&d[0]===k&
   speak(k,true);if(ok1(k))return tell(`${k}, ${WORDS[k].he}`,3000);st.sel=k;field.querySelectorAll('.seat').forEach(e=>e.classList.toggle('sel',e.dataset.seat===k));tray();guide()};
 const hint=()=>{if(st.busy)return;const D=decors(),todo=WORLDS[st.at].words.filter(k=>!ok1(k)),w0=D.findIndex(d=>mine(d[0]));if(!todo.length)return;
   if(w0>=0){const k=D[w0][0];st.hints[k]=(st.hints[k]||0)+1;goTo(X(seats()[k][0]/1000));field.querySelectorAll('.seat').forEach(e=>e.classList.toggle('sel',e.dataset.seat===k));return tell(`כאן המקום של ${k}. גררו אותו לכאן.`,5000)}
-  if(!st.sel||ok1(st.sel)){st.sel=todo[0];goTo(X(seats()[st.sel][0]/1000));listen(st.sel);return tell('זה מה שחסר כאן. לחצו שוב על רמז כדי לקבל אות.',5000)}
-  const w=st.sel;st.hints[w]=(st.hints[w]||0)+1;let i=0;while(i<st.rack.length&&i<w.length&&st.pool[st.rack[i]].c===w[i])i++;while(st.rack.length>i)back(st.rack.length-1);
+  if(!st.sel||ok1(st.sel)){st.sel=todo[0];goTo(X(seats()[st.sel][0]/1000));listen(st.sel);return tell('משהו חסר כאן. לחצו שוב על רמז כדי לראות את הצורה.',5000)}
+  const w=st.sel;st.hints[w]=(st.hints[w]||0)+1;if(!st.shown[w]){st.shown[w]=true;st.scroll=field.scrollLeft;paint();speak(w,true);return tell('זאת הצורה של מה שחסר. רמז נוסף ייתן אות. רמזים מורידים כוכב אחד.',6000)}
+  let i=0;while(i<st.rack.length&&i<w.length&&st.pool[st.rack[i]].c===w[i])i++;while(st.rack.length>i)back(st.rack.length-1);
   if(i>=w.length)return tell('כל האותיות במקום. לחצו "צרו!"',4000);nearby();const t=nearest(w[i]);if(t)take(t.i);speak(w,true);tell(`הנה האות ${i+1} מתוך ${w.length}. רמז מוריד כוכב אחד.`,4000)};
 const nearest=c=>{const v=view(),m=st.open?st.bx:(v.l+v.r)/2;return st.pool.filter(t=>!t.in&&t.c===c).sort((a,b)=>Math.abs(a.x-m)-Math.abs(b.x-m))[0]};
 
@@ -135,7 +137,12 @@ const bag=()=>{const P=K.P(),mine=(P.s||[]).filter(w=>thing(w)).reverse(),n=Obje
 $('box').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b||!st||st.busy)return;const w=b.dataset.b,D=decors(),v=view();speak(w,true);K.close();D.push([w,Math.round((v.l+v.r)/2/st.W*1000),430+D.length%3*90]);while(D.length>20)D.shift();st.pick=D.length-1;K.save();deco();chart();tell(`${w} יצא לנוף. גררו אותו לאן שתרצו.`,4000)});
 
 /* ---------- Touch, mouse, keyboard ---------- */
-const lift=(e,o)=>{if(drag||e.button)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,go:false,...o}};
+/* A finger that slides over a letter moves the map. Holding for a moment, or pulling up or down, picks the letter up */
+const HOLD=200;let glide=0,moving=0;
+const pickUp=()=>{drag.go=true;if(drag.show){drag.show();drag.el.classList.add('lifted');const g=$('ghost');g.style.transform=`translate(${drag.cx-g.clientWidth/2}px,${drag.cy-g.clientHeight/2}px)`;if(!auto)roll()}};
+const lift=(e,o)=>{if(drag||e.button)return;cancelAnimationFrame(glide);drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,go:false,...o};if(drag.show&&drag.soft&&e.pointerType!=='mouse'){const d=drag;d.wait=setTimeout(()=>{if(drag===d&&!d.go)pickUp()},HOLD)}else drag.soft=false};
+field.addEventListener('touchmove',e=>{if(drag&&drag.go&&drag.show&&e.cancelable)e.preventDefault()},{passive:false});
+field.addEventListener('contextmenu',e=>e.preventDefault());
 const ghost=(h,s)=>{const g=$('ghost');g.innerHTML=h;g.style.width=g.style.height=s+'px';g.hidden=false};
 const slot=(x,skip)=>[...rack.querySelectorAll('.rt')].filter(b=>b!==skip).findIndex(b=>{const z=b.getBoundingClientRect();return x<z.left+z.width/2});
 const onBench=(x,y)=>{if(bench.hidden)return false;const r=bench.getBoundingClientRect();return x>r.left-12&&x<r.right+12&&y>r.top-12&&y<r.bottom+12};
@@ -144,27 +151,31 @@ const dropLetter=(t,x,y)=>{if(onBench(x,y)){const q=slot(x);return take(t.i,q<0?
     if(n){const l=n.x<px?[n,t]:[t,n];openAt((n.x+px)/2,(n.y+py)/2);take(l[0].i);return take(l[1].i)}} // two letters side by side start a word right there
   t.x=px;t.y=py;t.z=Math.min(ZONES-1,Math.floor(px/st.W*ZONES));lets()};
 field.addEventListener('pointerdown',e=>{if(!st||st.busy||e.target.closest('#bench,#tool'))return;const l=e.target.closest('.let'),d=e.target.closest('.dec'),s=e.target.closest('.seat');
-  if(l){const t=st.pool[+l.dataset.l];e.preventDefault();return lift(e,{el:l,tap:()=>take(t.i),show:()=>ghost(`<svg viewBox="-60 -60 120 120">${lsvg(t,100)}</svg>`,Math.max(56,st.L*st.k*1.4)),drop:(x,y)=>dropLetter(t,x,y)})}
-  if(d){const i=+d.dataset.dec,x=decors()[i],o=thing(x[0]);e.preventDefault();return lift(e,{el:d,tap:()=>{st.pick=st.pick===i?-1:i;speak(x[0],true);deco();if(mine(x[0]))guide();else tell(`${x[0]}, ${o.he}`,3000)},show:()=>{$('tool').hidden=true;ghost(`<svg viewBox="0 0 400 360">${art(o)}</svg>`,400*(mine(x[0])?ART:OBJ)*st.k*1.1)},drop:(a,b)=>{const p=land(a,b);if(p)setDown(i,p);else tool()}})}
+  if(l){const t=st.pool[+l.dataset.l];return lift(e,{el:l,soft:true,tap:()=>take(t.i),show:()=>ghost(`<svg viewBox="-60 -60 120 120">${lsvg(t,100)}</svg>`,Math.max(56,st.L*st.k*1.4)),drop:(x,y)=>dropLetter(t,x,y)})}
+  if(d){const i=+d.dataset.dec,x=decors()[i],o=thing(x[0]);return lift(e,{el:d,soft:!mine(x[0])&&st.pick!==i,tap:()=>{st.pick=st.pick===i?-1:i;speak(x[0],true);deco();if(mine(x[0]))guide();else tell(`${x[0]}, ${o.he}`,3000)},show:()=>{$('tool').hidden=true;ghost(`<svg viewBox="0 0 400 360">${art(o)}</svg>`,400*(mine(x[0])?ART:OBJ)*st.k*1.1)},drop:(a,b)=>{const p=land(a,b);if(p)setDown(i,p);else tool()}})}
   if(s&&K.editing()){const k=s.dataset.seat;e.preventDefault();return lift(e,{el:s,tap:()=>K.edit(k),show:()=>ghost(`<svg viewBox="0 0 400 360">${art(WORDS[k])}</svg>`,400*ART*st.k),drop:(a,b)=>{const p=land(a,b);if(p){moved[k]=[clampN(Math.round(p[0]/st.W*1000),35,965),clampN(Math.round(p[1]),260,890)];st.scroll=field.scrollLeft;paint();K.moved()}}})}
-  const tap=()=>{if(s)return listen(s.dataset.seat);if(K.editing())return;const p=land(e.clientX,e.clientY);if(!p)return;if(st.pick>=0){st.pick=-1;deco();return}openAt(...p);if(!st.rack.length)tell('כאן בונים! לחצו על אותיות כדי להביא אותן לכאן.',4500)};
+  const still=e.pointerType==='mouse'||performance.now()-moving>140,tap=()=>{if(!still)return;if(s)return listen(s.dataset.seat);if(K.editing())return;const p=land(e.clientX,e.clientY);if(!p)return;if(st.pick>=0){st.pick=-1;deco();return}openAt(...p);if(!st.rack.length)tell('כאן בונים! לחצו על אותיות כדי להביא אותן לכאן.',4500)};
   lift(e,e.pointerType==='mouse'?{pan:field.scrollLeft,tap}:{tap})});
 bench.addEventListener('pointerdown',e=>{if(!st||st.busy||e.target.closest('#make,#clear'))return;e.preventDefault();const b=e.target.closest('.rt');
   if(b){const p=+b.dataset.r,t=st.pool[st.rack[p]];return lift(e,{el:b,stay:true,tap:()=>back(p),show:()=>ghost(`<svg viewBox="-60 -60 120 120">${lsvg(t,100)}</svg>`,60),drop:(x,y)=>{const q=slot(x,b),[i]=st.rack.splice(p,1);if(onBench(x,y)){st.rack.splice(q<0?st.rack.length:q,0,i);return tray()}t.in=false;const m=land(x,y);if(m){t.x=clampN(m[0],st.L,st.W-st.L);t.y=clampN(m[1],150,HIGH-st.L*.6)}lets();tray()}})}
   const x=st.bx,y=st.by;lift(e,{slide:(dx,dy)=>{st.bx=x+dx/st.k;st.by=y+dy/st.k;tray()},drop:clearUnder})});
-let auto=0;
 const roll=()=>{if(!drag||!drag.go||!drag.show){auto=0;return}const r=field.getBoundingClientRect(),x=drag.cx,m=46,v=drag.stay?0:x<r.left+m&&x<drag.x-24?-1:x>r.right-m&&x>drag.x+24?1:0;if(v&&drag.cy<r.bottom)field.scrollLeft+=v*13;auto=requestAnimationFrame(roll)};
 addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.cx=e.clientX;drag.cy=e.clientY;
-  if(!drag.go){if(Math.hypot(dx,dy)<7)return;drag.go=true;if(drag.show){drag.show();drag.el.classList.add('lifted');if(!auto)roll()}}
-  if(drag.pan!==undefined)field.scrollLeft=drag.pan-dx;else if(drag.slide)drag.slide(dx,dy);else if(drag.show){const g=$('ghost');g.style.transform=`translate(${e.clientX-g.clientWidth/2}px,${e.clientY-g.clientHeight/2}px)`}});
-const end=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;$('ghost').hidden=true;if(d.el)d.el.classList.remove('lifted');if(!st||st.busy||$('map').hidden)return;if(e.type==='pointercancel'){tool();return}if(!d.go)d.tap&&d.tap();else if(d.drop)d.drop(e.clientX,e.clientY)};
+  if(!drag.go){if(Math.hypot(dx,dy)<7)return;if(drag.soft&&(Math.abs(dx)>=Math.abs(dy)||Math.abs(dy)<12))return;pickUp()}
+  if(drag.pan!==undefined){const n=performance.now();drag.v=.7*(drag.v||0)+.3*(e.clientX-(drag.px??e.clientX))/Math.max(1,n-(drag.pt||n-16));drag.px=e.clientX;drag.pt=n;field.scrollLeft=drag.pan-dx}else if(drag.slide)drag.slide(dx,dy);else if(drag.show){const g=$('ghost');g.style.transform=`translate(${e.clientX-g.clientWidth/2}px,${e.clientY-g.clientHeight/2}px)`}});
+const end=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;clearTimeout(d.wait);$('ghost').hidden=true;if(d.pan!==undefined&&d.go&&!calm&&performance.now()-d.pt<60)coast(d.v);if(d.el)d.el.classList.remove('lifted');if(!st||st.busy||$('map').hidden)return;if(e.type==='pointercancel'){tool();return}if(!d.go)d.tap&&d.tap();else if(d.drop)d.drop(e.clientX,e.clientY)};
 addEventListener('pointerup',end);addEventListener('pointercancel',end);
-field.addEventListener('scroll',()=>{if(st){st.scroll=field.scrollLeft;edges()}},{passive:true});
-field.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();field.scrollLeft+=e.deltaY}},{passive:false});
-const go=d=>field.scrollBy({left:d*field.clientWidth*.7,behavior:calm?'auto':'smooth'});$('goL').onclick=()=>go(-1);$('goR').onclick=()=>go(1);
-$('mini').addEventListener('click',e=>{const r=$('mini').getBoundingClientRect();goTo((e.clientX-r.left)/r.width*st.W)});
+field.addEventListener('scroll',()=>{moving=performance.now();if(st){st.scroll=field.scrollLeft;edges()}},{passive:true});
+field.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();cancelAnimationFrame(glide);field.scrollLeft+=e.deltaY*(e.deltaMode===1?32:1)}},{passive:false});
+const coast=v=>{let t=performance.now(),x=field.scrollLeft;const f=n=>{const dt=Math.min(40,n-t);t=n;x-=v*dt;v*=Math.pow(.996,dt);field.scrollLeft=x;if(Math.abs(v)>.03)glide=requestAnimationFrame(f)};glide=requestAnimationFrame(f)}; // the map keeps moving a little after a fast pull
+const go=d=>field.scrollBy({left:d*field.clientWidth*.7,behavior:calm?'auto':'smooth'});
+for(const[id,d]of[['goL',-1],['goR',1]]){const b=$(id);let run=0,w=0,long=false;const halt=()=>{clearTimeout(w);cancelAnimationFrame(run)}; // a press moves most of a screen; holding keeps moving
+  b.addEventListener('pointerdown',()=>{long=false;halt();w=setTimeout(()=>{long=true;let t=performance.now();const f=n=>{field.scrollLeft+=d*(n-t)*.9;t=n;run=requestAnimationFrame(f)};run=requestAnimationFrame(f)},280)});
+  for(const k of['pointerup','pointerleave','pointercancel'])b.addEventListener(k,halt);b.onclick=()=>{if(!long)go(d);long=false}}
+{const m=$('mini');let on=false;const to=e=>{const r=m.getBoundingClientRect();field.scrollLeft=(e.clientX-r.left)/r.width*st.W*st.k-field.clientWidth/2}; // the bar is dragged like a slider
+  m.addEventListener('pointerdown',e=>{if(!st)return;cancelAnimationFrame(glide);on=true;m.setPointerCapture(e.pointerId);to(e)});m.addEventListener('pointermove',e=>{if(on)to(e)});for(const k of['pointerup','pointercancel'])m.addEventListener(k,()=>on=false)}
 $('make').onclick=create;$('clear').onclick=()=>{if(st.rack.length)return empty();st.open=false;tray();guide()};$('apart').onclick=apart;$('away').onclick=away;$('owhint').onclick=hint;$('bag').onclick=bag;$('owchal').onclick=K.quiz;
-$('again').onclick=()=>{st.redo=new Set(WORLDS[st.at].words);st.hints={};st.sel=null;st.miss=0;paint();guide()};
+$('again').onclick=()=>{st.redo=new Set(WORLDS[st.at].words);st.hints={};st.shown={};st.sel=null;st.miss=0;paint();guide()};
 const act=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const l=e.target.closest('.let'),s=e.target.closest('.seat'),d=e.target.closest('.dec'),b=e.target.closest('.rt');if(!l&&!s&&!d&&!b)return;e.preventDefault();e.stopPropagation();if(l)take(+l.dataset.l);else if(s)K.editing()?K.edit(s.dataset.seat):listen(s.dataset.seat);else if(d){st.pick=+d.dataset.dec;speak(decors()[st.pick][0],true);deco();$('apart').focus()}else back(+b.dataset.r)};
 field.addEventListener('keydown',act);
 addEventListener('keydown',e=>{if(!st||st.busy||!K.active()||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
@@ -173,7 +184,7 @@ addEventListener('keydown',e=>{if(!st||st.busy||!K.active()||e.ctrlKey||e.metaKe
 
 return{
   show(at){const ws=WORLDS[at].words,sig=at+':'+ws.join();if(st&&st.after)st.after();
-    if(!st||st.sig!==sig){stop();st={at,sig,rack:[],sel:null,hints:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
+    if(!st||st.sig!==sig){stop();st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
     else{const W=st.W,L=st.L;sizeUp();if(st.W!==W){for(const t of st.pool)t.x*=st.W/W;st.bx*=st.W/W}if(Math.abs(st.L-L)>12)for(const t of st.pool)if(!t.in)[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in&&o.i<t.i))}
     st.pick=Math.min(st.pick,decors().length-1);paint();guide()},
   hide(){if(st&&st.after)st.after();stop();clearTimeout(bub);$('ghost').hidden=true;drag=null},

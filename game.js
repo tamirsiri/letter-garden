@@ -26,7 +26,7 @@ const cells=o=>o.parts.flatMap(([t,m])=>{const w=[...t].map(c=>Math.pow(G[c][0],
 const base=(o,c)=>`<path d="${o.parts.map(p=>edge(p[1])).join('')}" fill="${c||o.c[2]}" stroke="${o.c[2]}" stroke-width="13" stroke-linejoin="round"/>`;
 const tone=(o,i)=>o.c[i%2];
 const cache={};
-const drawn=o=>cache[o.w]||(cache[o.w]=(o.back||'')+base(o)+cells(o).map((f,i)=>`<path d="${trace(o.w[i],f)}" fill="${tone(o,i)}"/>`).join('')+(o.front||''));
+const drawn=o=>cache[o.w]||(cache[o.w]=(o.back||'')+base(o)+`<path d="${o.parts.map(p=>edge(p[1])).join('')}" fill="url(#sheen)" opacity=".55"/>`+cells(o).map((f,i)=>{const d=trace(o.w[i],f);return`<path d="${d}" transform="translate(0 6)" fill="#17324d" opacity=".38"/><path d="${d}" fill="${tone(o,i)}" stroke="${tone(o,i)}" stroke-width="3" stroke-linejoin="round"/><path d="${d}" fill="url(#sheen)"/>`}).join('')+(o.front||''));
 const blank=o=>(o.back||'')+base(o,o.c[0])+(o.front||''); // the object without its letters, so it never gives the spelling away
 
 /* Nevet, the little seed who comes along. hat: 0 none, 1-6 the world prizes */
