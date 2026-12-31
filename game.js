@@ -63,7 +63,7 @@ const note=(f,t=0,l=.16,type='triangle',vol=.15)=>{try{const a=audio(),o=a.creat
 const fx=(...n)=>{if(db.sound)n.forEach((f,i)=>note(f,i*.09,.25))};
 let beat=0,tune=0;const SCALE=[262,294,330,392,440,523,587];let deg=2;
 const playMusic=()=>{clearInterval(tune);if(!db.music)return;tune=setInterval(()=>{if(document.hidden)return;if(beat%4===0)note([131,98,110,147][(beat>>2)%4],0,1.1,'sine',.07);if(beat%4!==3){deg=Math.min(6,Math.max(0,deg+Math.floor(Math.random()*3)-1));note(SCALE[deg],0,.5,'sine',.045)}beat++},360)};
-const speak=(t,force)=>{if(!db.sound&&!force)return;try{const u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices(),v=vs.find(v=>/^en[-_]US/.test(v.lang))||vs.find(v=>/^en/.test(v.lang));if(v)u.voice=v;u.lang='en-US';u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+const speak=(t,force,he)=>{if(!db.sound&&!force)return;try{const u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices(),v=he?vs.find(v=>/^(he|iw)/.test(v.lang)):vs.find(v=>/^en[-_]US/.test(v.lang))||vs.find(v=>/^en/.test(v.lang));if(v)u.voice=v;u.lang=he?'he-IL':'en-US';u.rate=he?.9:.8;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
 
 /* ---------- Worlds ---------- */
 let at=0,cur=null;
@@ -95,7 +95,7 @@ const open=k=>{const o=WORDS[k];
   cur={o,phase:1,hints:0,bad:0,miss:0,t0:Date.now(),tries:0,shown:false,pts:0,slots:[...o.w].map(()=>null)};
   const pool=shuffle([...'abcdefghiklmnoprstuwy'].filter(c=>!o.w.includes(c))).slice(0,Math.min(4,2+(at>>1)));
   cur.tiles=shuffle([...o.w,...pool]).map((c,i)=>({c,i,slot:-1,lock:false}));
-  show('play');phase();lay();speak(o.q.replace(/___/g,'something'));
+  show('play');phase();lay();speak(o.q,false,true);
 };
 
 /* ---------- Step 1: riddle and letters ---------- */
@@ -103,11 +103,11 @@ const S=$('stage');let raf=0;
 const HINT=['רמז: הציור','רמז: לשמוע','רמז: אות'];
 const phase=()=>{const c=cur,o=c.o;
   $('steps').innerHTML=['בונים','לעברית','לאנגלית'].map((t,i)=>`<span class="${i+1<c.phase?'ok':''}" aria-current="${i+1===c.phase}">${t}</span>`).join('');
-  const r=$('riddle');r.className=c.phase===3?'heb':'';r.dir=c.phase===1?'ltr':'rtl';r.style.textAlign=c.phase===1?'left':'';
+  const r=$('riddle');r.className=c.phase===3?'heb':'';r.dir='rtl';
   r.textContent=c.phase===1?o.q:c.phase===2?'מה המילה הזאת בעברית?':c.phase===3?o.he:'כל הכבוד!';
   $('hint').hidden=$('read').hidden=c.phase!==1;$('ask').hidden=c.phase!==2&&c.phase!==3;$('next').hidden=c.phase!==4;
   $('key').style.display=c.phase===1?'':'none';
-  if(c.phase===1){say('מי אני? גררו את האותיות הנכונות. יש גם אותיות מיותרות!');peek()}
+  if(c.phase===1){say('איך אומרים את זה באנגלית? גררו את האותיות. יש גם אותיות מיותרות!');peek()}
   if(c.phase===2||c.phase===3){const i=$('ans');i.value='';i.dir=c.phase===2?'rtl':'ltr';i.lang=c.phase===2?'he':'en';i.placeholder=c.phase===2?'כתבו בעברית':'Write in English';say(c.phase===2?'הביטו במה שבניתם וכתבו את התרגום.':'עכשיו מהזיכרון: כתבו את המילה באנגלית.');i.focus({preventScroll:true})}
   hintLabel()};
 const hintLabel=()=>{$('hint').textContent=HINT[Math.min(cur.hints,2)]};
@@ -172,7 +172,7 @@ const finish=()=>{const c=cur,o=c.o,old=P.w[o.w];c.stars=Math.max(1,3-(c.hints>0
   $('next').textContent=WORLDS[at].words.some(w=>!done(w))?'למילה הבאה':'לעולם';$('next').focus({preventScroll:true});save()};
 $('next').onclick=()=>{const w=WORLDS[at].words,i=w.indexOf(cur.o.w),n=[...w.slice(i+1),...w.slice(0,i)].find(k=>!done(k));n?open(n):map()};
 $('back').onclick=()=>{cancelAnimationFrame(raf);try{speechSynthesis.cancel()}catch(e){}map()};
-$('read').onclick=()=>speak(cur.o.q.replace(/___/g,'something'),true);
+$('read').onclick=()=>speak(cur.o.q,true,true);
 $('hint').onclick=()=>{const c=cur;if(c.phase!==1)return;c.hints++;
   if(c.hints===1){peek();say('הנה הציור המלא. מי זה?')}else if(c.hints===2){speak(c.o.w,true);say('הקשיבו למילה. אפשר ללחוץ שוב כדי לקבל אות.')}
   else{speak(c.o.w,true);const i=c.slots.findIndex((t,j)=>!t||t.c!==c.o.w[j]);if(i>=0){const x=c.slots[i];if(x){x.slot=-1;c.slots[i]=null;home(x)}
