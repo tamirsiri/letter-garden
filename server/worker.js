@@ -8,11 +8,10 @@ const WORDS = new Set('tree eat wall home eyes park hot sky rain kite cloud sunn
 const NAME = /^(?=.*[A-Za-zא-ת])[A-Za-z0-9א-ת .'׳_-]{2,20}$/;
 const RUDE = /(^|[ ._-])(זונה|זונות|שרמוטה|מניאק|כוסית|כוס|זין|קקי|פיפי|טמבל|מטומטם|מטומטמת|אידיוט|fuck\w*|shit\w*|bitch\w*|sex|porn\w*|nazi\w*|hitler|היטלר|נאצי)(?=$|[ ._-])/i;
 // Points. A finished word is sealed: nothing here ever lowers what a pupil already has
-const WORD = 40, CHALLENGE = 30, SLIP = 2, FLOOR = 32, GIFT = 3, WEEK = 7 * 864e5;
-const award = (k, log) => { // every two mistakes cost 5% of this word; quick answers sometimes get a small gift
+const award = (k, log, N) => { // every two mistakes cost a little of this word; quick answers sometimes get a small gift
   const miss = clamp(log && log.miss, 0, 999), ms = Number(log && log.ms) || 0;
   const fast = ms >= 2000 && ms <= (10 + 4 * k.length) * 1000, x = crypto.getRandomValues(new Uint8Array(2));
-  return Math.max(FLOOR, WORD - SLIP * (miss >> 1)) + (fast && x[0] < 128 ? 1 + x[1] % GIFT : 0);
+  return Math.max(N.floor, N.word - N.slip * (miss >> 1)) + (fast && N.gift && x[0] < 128 ? 1 + x[1] % N.gift : 0);
 };
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L
 const makeCode = () => { let c = ''; while (c.length < 6) { const x = crypto.getRandomValues(new Uint8Array(1))[0]; if (x < 248) c += ABC[x % 31]; } return c; };
@@ -50,22 +49,66 @@ const goodPass = p => typeof p === 'string' && p.length >= 6 && p.length <= 72;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x | 0));
 
 /* Progress: w = word -> [stars, points], ch = finished challenges, hat = what Nevet wears */
-const clean = s => {
+const isWord = k => /^[a-z]{2,12}$/.test(k) && k !== 'constructor';
+const clean = (s, free) => {
   const r = { w: {}, ch: {}, hat: 0 };
   if (!s || typeof s !== 'object') return r;
-  for (const k of WORDS) { const x = s.w && Object.hasOwn(s.w, k) && s.w[k]; if (Array.isArray(x)) r.w[k] = [clamp(x[0], 1, 3), (x[1] | 0) < FLOOR ? WORD : Math.min(x[1] | 0, WORD + GIFT)]; }
-  for (let i = 0; i < 6; i++) if (s.ch && s.ch[i]) r.ch[i] = 1;
-  if (Number.isInteger(s.hat) && r.ch[s.hat - 1]) r.hat = s.hat;
+  // Points stay as they were earned, also for a word the owner took out later
+  if (s.w && typeof s.w === 'object') for (const k of Object.keys(s.w).slice(0, 400)) { const x = s.w[k]; if (isWord(k) && Array.isArray(x)) r.w[k] = [clamp(x[0], 1, 3), (x[1] | 0) < 10 ? 40 : Math.min(x[1] | 0, 1000)]; }
+  for (let i = 0; i < 6; i++) if (s.ch && s.ch[i]) r.ch[i] = clamp(s.ch[i], 1, 1000); // 1 is the older form of 30 points
+  if (Number.isInteger(s.hat) && s.hat > 0 && s.hat < 7 && (free || r.ch[s.hat - 1])) r.hat = s.hat;
   return r;
 };
-const merge = (old, now, log) => { // finished words keep their points; new ones are scored here, not on the device
-  const r = clean(now), L = log && typeof log === 'object' ? log : {};
-  for (const k in r.w) r.w[k] = old.w[k] ? [Math.max(old.w[k][0], r.w[k][0]), old.w[k][1]] : [r.w[k][0], award(k, Object.hasOwn(L, k) ? L[k] : null)];
+const merge = (old, now, log, G, free) => { // finished words keep their points; new ones are scored here, not on the device
+  const r = clean(now, free), L = log && typeof log === 'object' ? log : {}, N = numbers(G);
+  for (const k in r.w) if (!old.w[k] && !WORDS.has(k) && !Object.hasOwn(G.words || {}, k)) delete r.w[k];
+  for (const k in r.w) r.w[k] = old.w[k] ? [Math.max(old.w[k][0], r.w[k][0]), old.w[k][1]] : [r.w[k][0], award(k, Object.hasOwn(L, k) ? L[k] : null, N)];
   for (const k in old.w) if (!r.w[k]) r.w[k] = old.w[k];
+  for (const i in r.ch) r.ch[i] = N.chal;
   Object.assign(r.ch, old.ch);
   return r;
 };
-const points = s => Object.values(s.w).reduce((a, x) => a + x[1], 0) + Object.keys(s.ch).length * CHALLENGE;
+const points = s => Object.values(s.w).reduce((a, x) => a + x[1], 0) + Object.values(s.ch).reduce((a, x) => a + (x === 1 ? 30 : x), 0);
+
+/* The owner's own version of the game. Only what differs from the built-in game is kept:
+   words {key: {q,he,s,c,an,shape,emoji}}, worlds [{name,prize,bg,words}], num, on, text */
+const NUM = { word: [40, 10, 500], slip: [2, 0, 100], floor: [32, 10, 500], gift: [3, 0, 50], chal: [30, 5, 1000], need: [8, 0, 24], win: [75, 10, 100], rename: [7, 0, 365], extra: [-1, -1, 8] };
+const ON = ['board', 'hear', 'hint', 'key', 'memory'], TEXT = { title: 30, hello: 60, build: 120, look: 120, write: 120, news: 200 };
+const numbers = G => Object.fromEntries(Object.entries(NUM).map(([k, x]) => [k, G.num && Object.hasOwn(G.num, k) ? G.num[k] : x[0]]));
+const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+const text1 = (x, max) => { const t = tidy(x); return t.length <= max && !/[<>\u0000-\u001f]/.test(t) ? t : null; };
+const colors = (x, n) => Array.isArray(x) && x.length === n && x.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? x.map(c => c.toLowerCase()) : null;
+const checkGame = g => { // returns the tidy version, or {bad: where} when something is not allowed
+  const r = {}, bad = w => ({ bad: w }); g = obj(g);
+  const W = {}, ks = Object.keys(obj(g.words)); if (ks.length > 150) return bad('words');
+  for (const k of ks) {
+    const x = obj(g.words[k]), y = {}, own = !WORDS.has(k); if (!isWord(k)) return bad(k);
+    for (const [f, max] of [['q', 160], ['he', 40], ['s', 100]]) if (x[f] !== undefined || own) { const t = text1(x[f], max); if (!t || f === 's' && t.split('___').length !== 2) return bad(k + '.' + f); y[f] = t; }
+    if (x.c !== undefined || own) { if (!(y.c = colors(x.c, 3))) return bad(k + '.c'); }
+    if (x.an !== undefined) { if (!['', 'bounce', 'hop', 'sway', 'hang', 'drift'].includes(x.an)) return bad(k + '.an'); y.an = x.an; }
+    if (own) {
+      if (!['ball', 'sign', 'flag', 'arch', 'cloud', 'boat'].includes(x.shape)) return bad(k + '.shape'); y.shape = x.shape;
+      const e = typeof x.emoji === 'string' ? x.emoji.trim() : ''; if (e.length > 16 || /[\x21-\x7e\u0590-\u05ff]/.test(e)) return bad(k + '.emoji'); y.emoji = e;
+    }
+    if (Object.keys(y).length) W[k] = y;
+  }
+  if (Object.keys(W).length) r.words = W;
+  if (g.worlds !== undefined) {
+    if (!Array.isArray(g.worlds) || g.worlds.length !== 6) return bad('worlds');
+    const seen = new Set(); r.worlds = [];
+    for (const x of g.worlds.map(obj)) {
+      const name = text1(x.name, 20), prize = text1(x.prize, 20), bg = colors(x.bg, 4), i = r.worlds.length + 1;
+      if (!name || !prize || !bg) return bad('world ' + i);
+      if (!Array.isArray(x.words) || x.words.length < 2 || x.words.length > 8 || x.words.some(k => typeof k !== 'string' || seen.has(k) || !(WORDS.has(k) || Object.hasOwn(W, k)) || !seen.add(k))) return bad('world ' + i + ' words');
+      r.worlds.push({ name, prize, bg, words: [...x.words] });
+    }
+  }
+  const n = obj(g.num); for (const k in NUM) if (Object.hasOwn(n, k)) { if (!Number.isInteger(n[k]) || n[k] < NUM[k][1] || n[k] > NUM[k][2]) return bad(k); if (n[k] !== NUM[k][0]) (r.num = r.num || {})[k] = n[k]; }
+  const N = numbers(r); if (N.floor > N.word) return bad('floor');
+  const o = obj(g.on); for (const k of ON) if (o[k] === false) (r.on = r.on || {})[k] = false;
+  const t = obj(g.text); for (const k in TEXT) if (t[k]) { const v = text1(t[k], TEXT[k]); if (v === null) return bad(k); if (v) (r.text = r.text || {})[k] = v; }
+  return r;
+};
 
 export class Garden extends DurableObject {
   constructor(ctx, env) {
@@ -91,6 +134,17 @@ export class Garden extends DurableObject {
       this.sql.exec("insert into meta values('names','1')");
     });
   }
+  // {rev, at, label, game}: the version everyone plays now
+  live() { if (!this.now) { const x = this.one("select v from meta where k='game'"); this.now = x ? JSON.parse(x.v) : { rev: 0, at: 0, label: '', game: {} }; } return this.now; }
+  publish(game, label) { // the version before it is kept, so the owner can go back
+    const old = this.live(), now = { rev: old.rev + 1, at: Date.now(), label, game };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('insert or replace into meta values(?,?)', 'game#' + String(old.rev).padStart(6, '0'), JSON.stringify(old));
+      this.sql.exec("insert or replace into meta values('game',?)", JSON.stringify(now));
+      this.sql.exec("delete from meta where k like 'game#%' and k<>'game#000000' and k not in (select k from meta where k like 'game#%' order by k desc limit 40)");
+    });
+    this.now = now; return { ok: true, rev: now.rev, game: now.game };
+  }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
   busy(key, max, ms) { // simple limit against floods
     const now = Date.now(), r = this.rate.get(key);
@@ -112,10 +166,10 @@ export class Garden extends DurableObject {
     if (!p) return { error: 'login' };
     this.sql.exec('insert into sessions values(?,?,?)', h, id, now + (p.role === 'player' ? 180 : 14) * DAY);
     this.sql.exec('update players set fails=0,until=0,seen=? where id=?', now, id);
-    return { ok: true, token: t, name: p.name, role: p.role, state: clean(JSON.parse(p.state)), adj: p.adj, epoch: p.epoch };
+    return { ok: true, token: t, name: p.name, role: p.role, state: clean(JSON.parse(p.state), p.role === 'owner'), adj: p.adj, epoch: p.epoch };
   }
   async add(name, pass, role, state, gid = 0) {
-    const pupil = role === 'player', salt = pupil ? '' : random(16), hash = pupil ? '' : await derive(pass, salt), now = Date.now(), s = pupil ? merge(clean(null), state) : clean(state);
+    const pupil = role === 'player', salt = pupil ? '' : random(16), hash = pupil ? '' : await derive(pass, salt), now = Date.now(), s = pupil ? merge(clean(null), state, null, this.live().game) : clean(state);
     try { return this.one('insert into players(name,key,salt,hash,role,state,points,created,seen,gid) values(?,?,?,?,?,?,?,?,?,?) returning id', name, pupil ? pupilKey(gid, name) : name.toLowerCase(), salt, hash, role, JSON.stringify(s), points(s), now, now, gid).id; }
     catch (e) { return 0; }
   }
@@ -143,7 +197,7 @@ export class Garden extends DurableObject {
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
     if (this.busy('all ' + ip, 900, MINUTE)) return json({ error: 'busy' });
     const text = await req.text();
-    if (text.length > 20000) return json({ error: 'data' });
+    if (text.length > (path === 'admin/game' ? 90000 : 20000)) return json({ error: 'data' });
     let b; try { b = JSON.parse(text); } catch { return json({ error: 'data' }); }
     if (!b || typeof b !== 'object') return json({ error: 'data' });
     const f = Object.hasOwn(API, path) && API[path];
@@ -161,6 +215,7 @@ export class Garden extends DurableObject {
 }
 
 const API = {
+  async game() { const x = this.live(); return { ok: true, rev: x.rev, game: x.game }; }, // public: the words and texts every player sees
   async group(b, ip) { const g = this.lookup(b.code, ip); return g.error ? g : { ok: true, name: g.name }; },
   // A pupil writes a name and plays. The name is the player
   async join(b, ip) {
@@ -189,17 +244,17 @@ const API = {
     if (this.one('select 1 from players where key=?', pupilKey(g.id, me.name))) return { error: 'taken' };
     this.sql.exec('update players set gid=?,key=? where id=?', g.id, pupilKey(g.id, me.name), me.id); return { ok: true, group: g.name };
   },
-  // First change whenever they like, then once in seven days
+  // First change whenever they like, then once in seven days (the owner can set another gap)
   async myname(b, ip, req) {
     const me = await this.who(req), n = tidy(b.name), now = Date.now(); if (!me) return { error: 'session' };
     if (me.role !== 'player') return { error: 'forbidden' };
     if (n === me.name) return { ok: true, name: n };
-    if (me.named && now < me.named + WEEK) return { error: 'wait', until: me.named + WEEK };
+    const gap = numbers(this.live().game).rename * DAY; if (me.named && now < me.named + gap) return { error: 'wait', until: me.named + gap };
     if (!NAME.test(n)) return { error: 'name' };
     if (RUDE.test(n)) return { error: 'rude' };
     if (this.one("select 1 from players where key=? and role<>'player'", n.toLowerCase())) return { error: 'reserved' };
     if (this.one('select 1 from players where key=? and id<>?', pupilKey(me.gid, n), me.id)) return { error: 'taken' };
-    this.sql.exec('update players set name=?,key=?,named=? where id=?', n, pupilKey(me.gid, n), now, me.id); return { ok: true, name: n, until: now + WEEK };
+    this.sql.exec('update players set name=?,key=?,named=? where id=?', n, pupilKey(me.gid, n), now, me.id); return { ok: true, name: n, until: gap ? now + gap : 0 };
   },
   // A pupil the owner chose becomes a manager: needs the code the owner hands over in person
   async accept(b, ip, req) {
@@ -240,22 +295,23 @@ const API = {
   async logout(b, ip, req) { const me = await this.who(req); if (me) this.sql.exec('delete from sessions where hash=?', me.session); return { ok: true }; },
   async save(b, ip, req) {
     const me = await this.who(req); if (!me) return { error: 'session' };
-    if ((b.epoch | 0) !== me.epoch) return { ok: true, adj: me.adj, epoch: me.epoch, state: clean(JSON.parse(me.state)) }; // progress was reset: the device takes the new state
-    const s = merge(clean(JSON.parse(me.state)), b.state, b.log);
+    if ((b.epoch | 0) !== me.epoch) return { ok: true, adj: me.adj, epoch: me.epoch, state: clean(JSON.parse(me.state), me.role === 'owner'), rev: this.live().rev }; // progress was reset: the device takes the new state
+    const own = me.role === 'owner', s = merge(clean(JSON.parse(me.state), own), b.state, b.log, this.live().game, own);
     this.sql.exec('update players set state=?,points=max(points,?),seen=? where id=?', JSON.stringify(s), points(s) + me.adj, Date.now(), me.id);
-    return { ok: true, adj: me.adj, epoch: me.epoch, state: s, name: me.name };
+    return { ok: true, adj: me.adj, epoch: me.epoch, state: s, name: me.name, rev: this.live().rev };
   },
   // Greeting data for whoever is signed in
   async hello(b, ip, req) {
     const me = await this.who(req); if (!me) return { error: 'session' };
     this.sql.exec('update players set seen=? where id=?', Date.now(), me.id);
-    const o = { ok: true, name: me.name, role: me.role, adj: me.adj, epoch: me.epoch, staff: allowed(me, 'enter'), state: clean(JSON.parse(me.state)), until: me.named && me.named + WEEK > Date.now() ? me.named + WEEK : 0, offer: me.role === 'player' && !!offerOf(me) };
+    const gap = numbers(this.live().game).rename * DAY, o = { ok: true, name: me.name, role: me.role, adj: me.adj, epoch: me.epoch, staff: allowed(me, 'enter'), rev: this.live().rev, state: clean(JSON.parse(me.state), me.role === 'owner'), until: me.named && me.named + gap > Date.now() ? me.named + gap : 0, offer: me.role === 'player' && !!offerOf(me) };
     if (me.role === 'owner') { o.players = this.one("select count(*) n from players where role='player'").n; o.notes = this.one("select count(*) n from notes where status='new'").n; }
     return o;
   },
   // Public: nickname and points only. all=true is everyone, otherwise the pupil's own group
   async board(b, ip, req) {
-    const me = await this.who(req), g = me && !b.all && this.one('select id,name from groups where id=?', me.gid);
+    const me = await this.who(req); if (this.live().game.on && this.live().game.on.board === false && !(me && me.role !== 'player')) return { error: 'off' };
+    const g = me && !b.all && this.one('select id,name from groups where id=?', me.gid);
     return { ok: true, group: g ? g.name : '', mine: !!me && me.gid > 0, rows: this.sql.exec("select id,name,points from players where role='player' and hidden=0 and (?=0 or gid=?) order by points desc,name limit 200", g ? 1 : 0, g ? g.id : 0).toArray().map(r => ({ name: r.name, points: r.points, me: !!me && me.id === r.id })) };
   },
   // Works once per invitation from the owner: creates a manager
@@ -299,6 +355,22 @@ const groupOf = (g, id, me) => { const x = g.one('select * from groups where id=
 const NO = { error: 'forbidden' }, OK = { ok: true };
 const NEEDS = { hide: 'edit', rename: 'edit', move: 'move', remove: 'remove', points: 'points', group_new: 'groups', group_name: 'groups', group_open: 'groups', group_remove: 'groups' };
 const ADMIN = {
+  // Changing the game itself belongs to the owner alone. No permission opens this to a manager
+  async game(b, me) {
+    if (me.role !== 'owner') return NO; if (b.rev !== this.live().rev) return { error: 'stale' };
+    const g = checkGame(b.game); if (g.bad) return { error: 'game', at: g.bad };
+    return this.publish(g, (text1(b.label, 80) || 'עריכה'));
+  },
+  async game_log(b, me) {
+    if (me.role !== 'owner') return NO; const now = this.live();
+    return { ok: true, rev: now.rev, rows: [now, ...this.sql.exec("select v from meta where k like 'game#%' order by k desc").toArray().map(x => JSON.parse(x.v))].map(x => ({ rev: x.rev, at: x.at, label: x.label })) };
+  },
+  async game_back(b, me) { // to an earlier version, or with to=-1 to the built-in game
+    if (me.role !== 'owner') return NO; if (b.rev !== this.live().rev) return { error: 'stale' };
+    if (b.to === -1) return this.publish({}, 'חזרה למשחק המקורי');
+    const x = Number.isInteger(b.to) && b.to >= 0 && this.one('select v from meta where k=?', 'game#' + String(b.to).padStart(6, '0')); if (!x) return NO;
+    const v = JSON.parse(x.v); return this.publish(v.game, `חזרה לגרסה ${v.rev}`);
+  },
   async list(b, me) {
     const own = me.role === 'owner', wide = own || allowed(me, 'all') ? 1 : 0;
     return {

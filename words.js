@@ -203,5 +203,18 @@ const WORLDS=[
 ];
 const WORDS=Object.fromEntries(ART.map(o=>{const[q,ok,s]=INFO[o.w];return[o.w,{...o,q,s,ok:ok.split(',')}]}));
 
-return{WORLDS,WORDS,step,mix};
+/* A word the owner adds: an emoji on top, and the letters bent into one of these shapes below it */
+const SHAPE={
+ball:{m:disc(200,250,150,88)},
+sign:{m:quad([50,186],[350,186],[350,316],[50,316]),back:c=>line('M110 316V356M290 316V356',c[2],18)},
+flag:{m:(u,v)=>[mix(44,372,u),mix(188,312,v)+13*Math.sin(u*PI*2)],back:c=>line('M34 170V356',c[2],16)},
+arch:{m:arc(36,364,a=>[180+74*a*a,296+44*a*a])},
+cloud:{m:(u,v)=>{const x=mix(45,355,u),a=2*u-1;return[x+a**3*22*Math.sin(PI*v),mix(cloudTop(x)*.72+142,338,v)]}},
+boat:{m:quad([28,196],[372,196],[312,316],[88,316]),back:()=>line('M20 338q30-18 60 0t60 0t60 0t60 0t60 0t60 0','#4aa8ee',12)}};
+const make=(w,x)=>{const{m,back}=SHAPE[x.shape]||SHAPE.ball,h=Math.ceil(w.length/2);
+  return{w,c:x.c,an:x.an||'',he:x.he,q:x.q,s:x.s,ok:[x.he],own:true,shape:x.shape,emoji:x.emoji||'',
+    parts:w.length>6?[[w.slice(0,h),(u,v)=>m(u,v*.48)],[w.slice(h),(u,v)=>m(u,.52+v*.48)]]:[[w,m]],
+    back:(back?back(x.c):'')+(x.emoji?`<text x="200" y="152" text-anchor="middle" style="font-size:138px">${String(x.emoji).replace(/[<>&]/g,'')}</text>`:'')}};
+
+return{WORLDS,WORDS,make,step,mix};
 })();

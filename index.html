@@ -38,8 +38,8 @@ header button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 @media(max-width:620px){h1{font-size:20px}header{padding:6px 10px;gap:6px}header button{padding:6px 10px;font-size:14px}#who{max-width:110px}}
 </style>
 <header>
-  <h1>גן האותיות</h1><span id="score"></span>
-  <button id="who"></button><button id="board">טבלת שיאים</button><button id="staff" hidden>ניהול</button><button id="exit" hidden>התנתקות</button>
+  <h1 id="name">גן האותיות</h1><span id="score"></span>
+  <button id="who"></button><button id="board">טבלת שיאים</button><button id="staff" hidden>ניהול</button><button id="edit" aria-pressed="false" hidden>עריכה</button><button id="exit" hidden>התנתקות</button>
   <button id="music" aria-pressed="false">מוזיקה</button><button id="sound" aria-pressed="true">צליל</button>
 </header>
 
@@ -57,13 +57,16 @@ header button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 .qm{font:700 150px Fredoka,Arial,sans-serif;fill:#fff;text-anchor:middle}
 #dock{display:flex;gap:12px;align-items:center;padding:8px 16px;background:var(--paper)}
 #dock p{flex:1;font-weight:600}
+#news{background:#ffe9a3;padding:8px 16px;font-weight:600;text-align:center}
+#tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .nev{flex:none;width:64px;height:72px}
-@media(max-width:620px){#tabs{padding:8px 10px}#dock{padding:8px 10px;font-size:15px}.nev{width:48px;height:54px}}
+@media(max-width:620px){#tabs{padding:8px 10px}#dock{padding:8px 10px;font-size:15px}.nev{width:48px;height:54px}#dock:has(#tools:not([hidden])){flex-wrap:wrap}#dock:has(#tools:not([hidden])) .nev{display:none}#dock #tools:not([hidden])~#chal{display:none}#dock:has(#tools:not([hidden])) p{flex:1 0 100%}#tools{width:100%;flex-wrap:nowrap}#tools button{flex:1 1 auto;padding:8px;font-size:15px}}
 </style>
 <main id="map">
   <nav id="tabs" aria-label="עולמות"></nav>
+  <p id="news" hidden></p>
   <svg id="world" role="group"></svg>
-  <div id="dock"><svg class="nev" viewBox="0 0 160 180" aria-hidden="true"></svg><p id="tip"></p><button id="chal" class="go">אתגר העולם</button></div>
+  <div id="dock"><svg class="nev" viewBox="0 0 160 180" aria-hidden="true"></svg><p id="tip"></p><span id="tools" hidden></span><button id="chal" class="go">אתגר העולם</button></div>
 </main>
 
 <style>
@@ -101,6 +104,7 @@ header button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
   <svg id="stage" role="group" aria-label="גררו את האותיות אל המשבצות"></svg>
   <div id="foot">
     <button id="back">חזרה לעולם</button><button id="read">שמעו את החידה</button><button id="hear">שמעו באנגלית</button><button id="hint"></button>
+    <button id="skip" hidden>דילוג שלב</button><button id="edit1" hidden>עריכת המילה</button>
     <form id="ask" autocomplete="off" hidden><input id="ans" aria-label="התשובה שלכם" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="30"><button class="go">בדיקה</button></form>
     <button id="next" class="go" hidden>למילה הבאה</button>
   </div>

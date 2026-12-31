@@ -1,9 +1,22 @@
 {
-const $=i=>document.getElementById(i),G=window.GLYPHS,{WORLDS,WORDS,step,mix}=window.GARDEN,PI=Math.PI;
+const $=i=>document.getElementById(i),G=window.GLYPHS,{WORLDS,WORDS,make,step,mix}=window.GARDEN,PI=Math.PI;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const LIST=WORLDS.flatMap(w=>w.words);
+let LIST=WORLDS.flatMap(w=>w.words);
+
+/* ---------- The owner's changes on top of the built-in game ---------- */
+const WORDS0={...WORDS},WORLDS0=WORLDS.map(w=>({...w}));
+const NUM0={word:40,slip:2,floor:32,gift:3,chal:30,need:8,win:75,rename:7,extra:-1},ON0={board:true,hear:true,hint:true,key:true,memory:true};
+const TEXT0={title:'גן האותיות',hello:'ברוכים הבאים לגן האותיות',build:'איך אומרים את זה באנגלית? גררו את האותיות. יש גם אותיות מיותרות!',look:'הביטו במילה וזכרו איך כותבים אותה. מיד היא תיעלם!',write:'עכשיו מהזיכרון: כתבו את המילה באנגלית.',news:''};
+let NUM={...NUM0},ON={...ON0},TEXT={...TEXT0},live={rev:0,game:{}},next1=null;
+const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),isWord=k=>/^[a-z]{2,12}$/.test(k)&&k!=='constructor';
+const apply=x=>{const g=x.game||{},ws=g.words||{};
+  for(const k in WORDS)delete WORDS[k];for(const k in WORDS0)WORDS[k]={...WORDS0[k],...(has(ws,k)?ws[k]:{})};
+  for(const k in ws)if(!has(WORDS0,k)&&isWord(k))WORDS[k]=make(k,ws[k]);
+  WORLDS.forEach((w,i)=>{Object.assign(w,WORLDS0[i],(g.worlds||[])[i]||{});w.words=w.words.filter(k=>has(WORDS,k))});
+  NUM={...NUM0,...g.num};ON={...ON0,...g.on};TEXT={...TEXT0,...g.text};LIST=WORLDS.flatMap(w=>w.words);for(const k in cache)delete cache[k];
+  live={rev:x.rev|0,game:g};document.title=$('name').textContent=TEXT.title};
 
 /* ---------- Drawing: letters bent into the object ---------- */
 const trace=(c,f)=>G[c][3].map(p=>{let d='';for(let i=0;i<p.length;i+=2){const q=f(p[i]/250,p[i+1]/250);d+=(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)}return d+'Z'}).join('');
@@ -32,19 +45,24 @@ const nevet=h=>`<path d="M80 52Q74 30 80 14" stroke="#2f8a3e" stroke-width="7" f
 /* ---------- Players and saving ---------- */
 const KEY='letter-garden-2',C=window.CLOUD||{},online=!!C.api;
 const fresh=()=>({w:{},ch:{},hat:0});
+const boss=()=>online&&!!db.token&&db.role==='owner'; // only opens doors on this screen; the server checks every change by itself
 let db={players:{},now:'',sound:true,music:false,token:'',role:'',adj:0,epoch:0,log:{},until:0},P=fresh();
-const clean=s=>{const r=fresh();if(s&&typeof s==='object'){for(const w of LIST)if(Array.isArray(s.w&&s.w[w]))r.w[w]=[Math.min(3,Math.max(1,s.w[w][0]|0)),(s.w[w][1]|0)<32?40:Math.min(43,s.w[w][1]|0)];for(let i=0;i<6;i++)if(s.ch&&s.ch[i])r.ch[i]=1;r.hat=r.ch[s.hat-1]?s.hat|0:0}return r};
-const points=p=>Object.values(p.w).reduce((a,x)=>a+x[1],0)+Object.keys(p.ch).length*30;
+const clean=s=>{const r=fresh();if(s&&typeof s==='object'){for(const w of Object.keys(s.w||{}))if(isWord(w)&&Array.isArray(s.w[w]))r.w[w]=[Math.min(3,Math.max(1,s.w[w][0]|0)),(s.w[w][1]|0)<10?40:Math.min(1000,s.w[w][1]|0)];for(let i=0;i<6;i++)if(s.ch&&s.ch[i])r.ch[i]=Math.min(1000,Math.max(1,s.ch[i]|0));r.hat=r.ch[s.hat-1]||boss()&&s.hat>0&&s.hat<7?s.hat|0:0}return r};
+const points=p=>Object.values(p.w).reduce((a,x)=>a+x[1],0)+Object.values(p.ch).reduce((a,x)=>a+(x===1?30:x),0); // 1: a challenge from before the amount was kept
 const score=()=>Math.max(0,points(P)+(online&&db.token?db.adj:0));
 const keep=()=>{if(db.now)Object.defineProperty(db.players,db.now,{value:P,enumerable:true,configurable:true,writable:true});try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const rpc=async(f,a={})=>{const r=await fetch(C.api+'/'+f,{method:'POST',headers:{'content-type':'application/json',...(db.token?{authorization:'Bearer '+db.token}:{})},body:JSON.stringify(a)});if(!r.ok)throw Error(r.status);return r.json()};
 const sync=r=>{ // the server's score is the one that counts; words finished meanwhile stay until they are saved
-  if(!r||!r.ok)return;db.adj=r.adj|0;if('until' in r)db.until=r.until||0;const old=db.now;
+  if(!r||!r.ok)return;if('rev' in r&&r.rev!==(next1||live).rev)pull();db.adj=r.adj|0;if('until' in r)db.until=r.until||0;const old=db.now;
   if(r.state){const n=clean(r.state),fresh=Object.keys(n.w).filter(w=>!P.w[w]).length;for(const w in n.w){n.w[w][0]=Math.max(n.w[w][0],P.w[w]?P.w[w][0]:0);delete db.log[w]}
     for(const w in P.w)if(!n.w[w])n.w[w]=P.w[w];Object.assign(n.ch,P.ch);n.hat=P.hat||n.hat;P=n;
     if(cur&&cur.phase===4&&cur.first&&P.w[cur.o.w]){const g=P.w[cur.o.w][1]-cur.base;cur.first=false;say(earned(cur.base,g));if(g>0)fx(784,988,1175)}
     if(fresh&&!cur&&!Q)map()}
   if(r.name&&r.name!==old){delete db.players[old];db.now=r.name}keep();head()};
+const GAME='letter-garden-game';
+const take=x=>{try{apply(x)}catch(e){apply({rev:x.rev,game:{}})}};
+const pull=async()=>{ // a new version waits until the current word is finished
+  if(!online)return;try{const r=await rpc('game');if(!r.ok||r.rev===(next1||live).rev)return;try{localStorage.setItem(GAME,JSON.stringify({rev:r.rev,game:r.game}))}catch(e){}next1=r;if(!$('map').hidden)map();const h=$('box').querySelector('[data-hello]');if(h)h.textContent=TEXT.hello}catch(e){}};
 const earned=(n,g)=>`קיבלתם ${n} נקודות${g>0?`, ועוד הפתעה של ${g===1?'נקודה אחת':g+' נקודות'}!`:'.'}`;
 let pushing=false,dirty=false;
 const push=async()=>{ // one save at a time; the newest state always goes last
@@ -54,7 +72,7 @@ const push=async()=>{ // one save at a time; the newest state always goes last
 const save=()=>{keep();push();head()};
 const done=w=>!!P.w[w];
 const stars=i=>WORLDS[i].words.reduce((a,w)=>a+(P.w[w]?P.w[w][0]:0),0);
-const NEED=8,isOpen=i=>i===0||isOpen(i-1)&&stars(i-1)>=NEED;
+const need=i=>Math.min(NUM.need,WORLDS[i].words.length*3),earnedIt=i=>i===0||earnedIt(i-1)&&stars(i-1)>=need(i-1),isOpen=i=>boss()||earnedIt(i);
 
 /* ---------- Sound ---------- */
 let ac;
@@ -66,9 +84,9 @@ const playMusic=()=>{clearInterval(tune);if(!db.music)return;tune=setInterval(()
 const speak=(t,force,he)=>{if(!db.sound&&!force)return;try{const u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices(),v=he?vs.find(v=>/^(he|iw)/.test(v.lang)):vs.find(v=>/^en[-_]US/.test(v.lang))||vs.find(v=>/^en/.test(v.lang));if(v)u.voice=v;u.lang=he?'he-IL':'en-US';u.rate=he?.9:.8;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
 
 /* ---------- Worlds ---------- */
-let at=0,cur=null;
+let at=0,cur=null,editing=false,kit=null;
 const show=id=>{for(const m of['map','play','quiz'])$(m).hidden=m!==id};
-const head=()=>{$('score').textContent=score()+' נקודות';$('who').textContent=db.now||'כניסה';$('exit').hidden=online?!(db.token&&db.role&&db.role!=='player'):!db.now;$('staff').hidden=!(online&&db.token&&db.role&&db.role!=='player');$('sound').setAttribute('aria-pressed',db.sound);$('music').setAttribute('aria-pressed',db.music);document.querySelectorAll('.nev').forEach(s=>s.innerHTML=nevet(P.hat))};
+const head=()=>{$('score').textContent=score()+' נקודות';$('who').textContent=db.now||'כניסה';$('exit').hidden=online?!(db.token&&db.role&&db.role!=='player'):!db.now;$('staff').hidden=!(online&&db.token&&db.role&&db.role!=='player');if(!boss())editing=false;$('edit').hidden=!boss();$('edit').setAttribute('aria-pressed',editing);$('board').hidden=!ON.board&&(!db.role||db.role==='player');$('sound').setAttribute('aria-pressed',db.sound);$('music').setAttribute('aria-pressed',db.music);document.querySelectorAll('.nev').forEach(s=>s.innerHTML=nevet(P.hat))};
 const SCENES=[
  (W,H)=>hill(W,H,.42,'#a5dcc0')+hill(W,H,.6,2)+hill(W,H,.86,3),
  (W,H)=>[[.12,.3,1.1],[.55,.18,.8],[.85,.42,1.2],[.3,.62,1],[.72,.78,1.3],[.1,.95,1.5],[.5,1,1.6],[.92,1.02,1.4]].map(([x,y,s])=>`<g transform="translate(${W*x} ${H*y}) scale(${s})" fill="#ffffffa0"><circle r="60"/><circle cx="70" cy="16" r="46"/><circle cx="-68" cy="18" r="44"/><rect x="-112" y="10" width="226" height="52" rx="26"/></g>`).join(''),
@@ -78,22 +96,24 @@ const SCENES=[
  (W,H)=>hill(W,H,.5,'#a4dcb0')+hill(W,H,.7,2)+hill(W,H,.9,3)+`<path d="M0 60Q${W/2} 150 ${W} 60" fill="none" stroke="#fff" stroke-width="5"/>`+[...Array(13)].map((_,i)=>{const t=(i+.5)/13,x=W*t,y=60+180*t*(1-t);return`<path d="M${x-22} ${y}h44l-22 42z" fill="${['#ffc928','#d93c2a','#4f8df0','#ff8fc0'][i%4]}"/>`}).join('')];
 let bg=[];
 const hill=(W,H,y,c)=>`<path d="M0 ${H*y}Q${W*.25} ${H*(y-.1)} ${W*.5} ${H*y}T${W} ${H*(y-.02)}V${H}H0Z" fill="${typeof c==='number'?bg[c]:c}"/>`;
-const map=()=>{
-  show('map');cur=null;head();const S=$('world'),w=WORLDS[at],r=S.getBoundingClientRect(),tall=r.width<r.height*1.05,bw=tall?760:1200,bh=tall?1130:760,ar=r.width/r.height||1.5,W=Math.max(bw,bh*ar),H=Math.max(bh,bw/ar),ox=(W-bw)/2,oy=(H-bh)/2;bg=w.bg;
-  $('tabs').innerHTML=WORLDS.map((x,i)=>`<button data-w="${i}" aria-current="${i===at}" ${isOpen(i)?'':'disabled'}>${x.name}<small>${isOpen(i)?`${stars(i)} מתוך 18 כוכבים${P.ch[i]?', אתגר הושלם':''}`:'נעול'}</small></button>`).join('');
+const map=again=>{
+  show('map');cur=null;if(next1){take(next1);next1=null}head();const S=$('world'),w=WORLDS[at],items=editing&&w.words.length<8?[...w.words,'']:w.words,n=items.length,r=S.getBoundingClientRect(),tall=r.width<r.height*1.05,cols=tall?2:n>6?4:3,bw=tall?760:cols*400,bh=tall?1130+356*Math.max(0,Math.ceil(n/2)-3):760,ar=r.width/r.height||1.5,W=Math.max(bw,bh*ar),H=Math.max(bh,bw/ar),ox=(W-bw)/2,oy=(H-bh)/2;bg=w.bg;
+  $('tabs').innerHTML=WORLDS.map((x,i)=>`<button data-w="${i}" aria-current="${i===at}" ${isOpen(i)?'':'disabled'}>${esc(x.name)}<small>${isOpen(i)?`${stars(i)} מתוך ${x.words.length*3} כוכבים${P.ch[i]?', אתגר הושלם':''}`:'נעול'}</small></button>`).join('');
   S.setAttribute('viewBox',`0 0 ${W} ${H}`);S.setAttribute('preserveAspectRatio','xMidYMid meet');S.setAttribute('aria-label',w.name);S.style.background=`linear-gradient(${bg[0]},${bg[1]} 45%,${bg[3]} 90%)`;
-  S.innerHTML=SCENES[at](W,H)+w.words.map((k,i)=>{const o=WORDS[k],c=tall?2:3,s=.64,cw=bw/c,x=ox+cw*(i%c+.5)-200*s,y=oy+(tall?76:78)+Math.floor(i/c)*(tall?356:350),p=P.w[k],tw=k.length*18+40;
-    return`<g class="spot" tabindex="0" role="button" data-k="${k}" aria-label="${p?`${k}, ${o.he}, ${p[0]} כוכבים`:`חידה ${i+1}, עדיין לא נפתרה`}"><rect class="halo" x="${x-24}" y="${y-54}" width="${400*s+48}" height="332" rx="34"/>
-    <g transform="translate(${x} ${y}) scale(${s})">${p?drawn(o):`<circle cx="200" cy="180" r="128" fill="#17324d" opacity=".82"/><circle cx="200" cy="180" r="128" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="22 16"/><text class="qm" x="200" y="232">?</text>`}</g>
-    ${p?`<g class="tag" transform="translate(${x+200*s} ${y-24})"><rect x="${-tw/2}" y="-24" width="${tw}" height="42" rx="15"/><text y="7">${k}</text></g>`:''}
+  S.innerHTML=SCENES[at](W,H)+items.map((k,i)=>{const o=WORDS[k],c=cols,s=.64,cw=bw/c,x=ox+cw*(i%c+.5)-200*s,y=oy+(tall?76:78)+Math.floor(i/c)*(tall?356:350),p=P.w[k],on=p||editing,tw=k.length*18+40;
+    if(!k)return`<g class="spot" tabindex="0" role="button" data-k="" aria-label="הוספת מילה"><rect class="halo" x="${x-24}" y="${y-54}" width="${400*s+48}" height="332" rx="34"/><g transform="translate(${x} ${y}) scale(${s})"><circle cx="200" cy="180" r="128" fill="#fffdf4" opacity=".9"/><path d="M200 110V250M130 180H270" stroke="#17324d" stroke-width="22" stroke-linecap="round"/></g></g>`;
+    return`<g class="spot" tabindex="0" role="button" data-k="${k}" aria-label="${editing?`עריכת ${k}`:p?`${k}, ${esc(o.he)}, ${p[0]} כוכבים`:`חידה ${i+1}, עדיין לא נפתרה`}"><rect class="halo" x="${x-24}" y="${y-54}" width="${400*s+48}" height="332" rx="34"/>
+    <g transform="translate(${x} ${y}) scale(${s})">${on?drawn(o):`<circle cx="200" cy="180" r="128" fill="#17324d" opacity=".82"/><circle cx="200" cy="180" r="128" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="22 16"/><text class="qm" x="200" y="232">?</text>`}</g>
+    ${on?`<g class="tag" transform="translate(${x+200*s} ${y-24})"><rect x="${-tw/2}" y="-24" width="${tw}" height="42" rx="15"/><text y="7">${k}</text></g>`:''}
     ${[0,1,2].map(n=>star(x+200*s+(n-1)*38,y+252,16,p&&n<p[0])).join('')}</g>`}).join('');
-  const all=w.words.every(done);$('chal').hidden=!all;$('chal').textContent=P.ch[at]?'אתגר שוב':'אתגר העולם';
-  $('tip').textContent=P.ch[at]?`זכיתם ב${w.prize}! אפשר להלביש אותי בכפתור השחקן.`:all?`פתרתם הכול! עכשיו האתגר, והפרס הוא ${w.prize}.`:stars(at)>=NEED&&at<5?'העולם הבא נפתח! אפשר להמשיך גם כאן.':`בחרו סימן שאלה ופתרו את החידה. ${at<5?`${NEED} כוכבים פותחים את העולם הבא.`:''}`;
+  const all=w.words.every(done);$('chal').hidden=editing||!all&&!boss();$('tools').hidden=!editing;$('news').hidden=!TEXT.news;$('news').textContent=TEXT.news;$('chal').textContent=P.ch[at]?'אתגר שוב':'אתגר העולם';
+  $('tip').textContent=editing?'מצב עריכה: לחצו על מילה כדי לשנות אותה.':P.ch[at]?`זכיתם ב${w.prize}! אפשר להלביש אותי בכפתור השחקן.`:all?`פתרתם הכול! עכשיו האתגר, והפרס הוא ${w.prize}.`:stars(at)>=need(at)&&at<5?'העולם הבא נפתח! אפשר להמשיך גם כאן.':`בחרו סימן שאלה ופתרו את החידה. ${at<5&&need(at)?`${need(at)} כוכבים פותחים את העולם הבא.`:''}`;
+  if(again!==true&&Math.abs(S.getBoundingClientRect().height-r.height)>2)return map(true); // the rows around the picture changed its size
   $('tabs').querySelector('[aria-current=true]').scrollIntoView({block:'nearest',inline:'nearest'});
 };
-const open=k=>{const o=WORDS[k];
+const open=k=>{const o=WORDS[k];if(!o)return map();
   cur={o,phase:1,hints:0,bad:0,miss:0,t0:Date.now(),tries:0,shown:false,pts:0,slots:[...o.w].map(()=>null)};
-  const pool=shuffle([...'abcdefghiklmnoprstuwy'].filter(c=>!o.w.includes(c))).slice(0,Math.min(4,2+(at>>1)));
+  const pool=shuffle([...'abcdefghiklmnoprstuwy'].filter(c=>!o.w.includes(c))).slice(0,NUM.extra<0?Math.min(4,2+(at>>1)):NUM.extra);
   cur.tiles=shuffle([...o.w,...pool]).map((c,i)=>({c,i,slot:-1,lock:false}));
   show('play');phase();lay();speak(o.q,false,true);
 };
@@ -102,14 +122,14 @@ const open=k=>{const o=WORDS[k];
 const S=$('stage');let raf=0;
 const HINT=['רמז: הציור','רמז: אות'];
 const phase=()=>{const c=cur,o=c.o;
-  $('steps').innerHTML=['בונים','כותבים מהזיכרון'].map((t,i)=>`<span class="${i*2+2<c.phase?'ok':''}" aria-current="${i===(c.phase<3?0:c.phase<4?1:2)}">${t}</span>`).join('');
+  $('steps').innerHTML=(ON.memory?['בונים','כותבים מהזיכרון']:['בונים']).map((t,i)=>`<span class="${i*2+2<c.phase?'ok':''}" aria-current="${i===(c.phase<3?0:c.phase<4?1:2)}">${t}</span>`).join('');
   const r=$('riddle');r.className=c.phase===3?'heb':'';r.dir='rtl';
   r.textContent=c.phase===1?o.q:c.phase===2?'הצלחתם!':c.phase===3?o.he:'כל הכבוד!';
-  $('hint').hidden=$('read').hidden=$('hear').hidden=c.phase!==1;$('ask').hidden=c.phase!==3;$('next').hidden=c.phase!==2&&c.phase!==4;
-  $('key').style.display=c.phase===1?'':'none';
-  if(c.phase===1){say('איך אומרים את זה באנגלית? גררו את האותיות. יש גם אותיות מיותרות!');peek()}
-  if(c.phase===2){say('הביטו במילה וזכרו איך כותבים אותה. מיד היא תיעלם!');$('next').textContent='זכרתי, ממשיכים';$('next').focus({preventScroll:true})}
-  if(c.phase===3){const i=$('ans');i.value='';i.dir='ltr';i.lang='en';i.placeholder='Write in English';say('עכשיו מהזיכרון: כתבו את המילה באנגלית.');i.focus({preventScroll:true})}
+  $('read').hidden=c.phase!==1;$('hear').hidden=c.phase!==1||!ON.hear;$('hint').hidden=c.phase!==1||!ON.hint;$('edit1').hidden=!boss();$('skip').hidden=!boss()||c.phase===4;$('ask').hidden=c.phase!==3;$('next').hidden=c.phase!==2&&c.phase!==4;
+  $('key').style.display=c.phase===1&&(ON.key||c.hints)?'':'none';
+  if(c.phase===1){say(TEXT.build);peek()}
+  if(c.phase===2){say(ON.memory?TEXT.look:'כל הכבוד! בניתם את המילה.');$('next').textContent=ON.memory?'זכרתי, ממשיכים':'המשך';$('next').focus({preventScroll:true})}
+  if(c.phase===3){const i=$('ans');i.value='';i.dir='ltr';i.lang='en';i.placeholder='Write in English';say(TEXT.write);i.focus({preventScroll:true})}
   hintLabel()};
 const hintLabel=()=>{$('hint').textContent=HINT[Math.min(cur.hints,1)]};
 const say=t=>{$('say1').textContent=t};
@@ -167,16 +187,18 @@ $('ask').addEventListener('submit',e=>{e.preventDefault();const c=cur;if(!c||c.p
   if(c.tries>=3){c.shown=true;say(`התשובה היא: ${c.o.w}. כתבו אותה כדי לזכור.`)}
   else if(ok.some(w=>w.length>2&&far(w,v)===1))say('כמעט! בדקו שוב את האיות.');
   else say(c.tries===2?`עוד ניסיון. האות הראשונה היא ${c.o.w[0]}`:'עוד לא. נסו שוב!')});
-const finish=()=>{const c=cur,o=c.o,old=P.w[o.w];c.stars=Math.max(1,3-(c.hints>0)-(c.bad>1));const ms=Date.now()-c.t0;c.base=Math.max(32,40-2*(c.miss>>1));c.pts=c.base+(!online&&ms<=(10+4*o.w.length)*1e3&&Math.random()<.5?1+Math.floor(Math.random()*3):0);c.first=!old&&online;if(!old&&online)db.log[o.w]={miss:c.miss,ms};
+const finish=()=>{const c=cur,o=c.o,old=P.w[o.w];c.stars=Math.max(1,3-(c.hints>0)-(c.bad>1));const ms=Date.now()-c.t0;c.base=Math.max(NUM.floor,NUM.word-NUM.slip*(c.miss>>1));c.pts=c.base+(!online&&NUM.gift&&ms<=(10+4*o.w.length)*1e3&&Math.random()<.5?1+Math.floor(Math.random()*NUM.gift):0);c.first=!old&&online;if(!old&&online)db.log[o.w]={miss:c.miss,ms};
   P.w[o.w]=old?[Math.max(old[0],c.stars),old[1]]:[c.stars,c.pts];c.phase=4;phase();still(true);speak(o.w);
   say(old?'פתרתם שוב! על מילה שכבר נפתרה מקבלים כוכבים, לא נקודות.':earned(c.base,c.pts-c.base));
   $('next').textContent=WORLDS[at].words.some(w=>!done(w))?'למילה הבאה':'לעולם';$('next').focus({preventScroll:true});save()};
-$('next').onclick=()=>{if(cur.phase===2){cur.phase=3;phase();return still()}const w=WORLDS[at].words,i=w.indexOf(cur.o.w),n=[...w.slice(i+1),...w.slice(0,i)].find(k=>!done(k));n?open(n):map()};
+const solve=()=>{const c=cur;c.slots.forEach(t=>{if(t&&!t.lock)seat(t,-1)});for(let i=0;i<c.o.w.length;i++)if(!c.slots[i]){const t=c.tiles.find(t=>t.slot<0&&t.c===c.o.w[i]);if(t)seat(t,i)}};
+$('skip').onclick=()=>{if(!boss()||!cur)return;if(cur.phase===1)solve();else if(cur.phase===2)$('next').click();else if(cur.phase===3)finish()};
+$('next').onclick=()=>{if(cur.phase===2){if(!ON.memory)return finish();cur.phase=3;phase();return still()}const w=WORLDS[at].words,i=w.indexOf(cur.o.w),n=[...w.slice(i+1),...w.slice(0,i)].find(k=>!done(k));n?open(n):map()};
 $('back').onclick=()=>{cancelAnimationFrame(raf);try{speechSynthesis.cancel()}catch(e){}map()};
 $('read').onclick=()=>speak(cur.o.q,true,true);
 $('hear').onclick=()=>speak(cur.o.w,true); // free: hearing the word costs no star
 $('hint').onclick=()=>{const c=cur;if(c.phase!==1)return;c.hints++;
-  if(c.hints===1){peek();say('הנה הציור המלא. אפשר ללחוץ שוב כדי לקבל אות.')}
+  if(c.hints===1){$('key').style.display='';peek();say('הנה הציור המלא. אפשר ללחוץ שוב כדי לקבל אות.')}
   else{speak(c.o.w,true);const i=c.slots.findIndex((t,j)=>!t||t.c!==c.o.w[j]);if(i>=0){const x=c.slots[i];if(x){x.slot=-1;c.slots[i]=null;home(x)}
     let t=c.tiles.find(t=>t.c===c.o.w[i]&&t.slot<0)||c.tiles.find(t=>t.c===c.o.w[i]&&!t.lock&&c.o.w[t.slot]!==t.c);if(t){t.lock=true;S.querySelector(`[data-s="${i}"]`).style.fill='#a8eaa0';seat(t,i)}}}
   hintLabel()};
@@ -194,7 +216,7 @@ S.addEventListener('keydown',e=>{const el=e.target.closest('.tile');if(el&&cur.p
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pane').hidden&&!locked())return close();if(!cur||cur.phase!==1||!$('pane').hidden||drag||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='Backspace'){const t=cur.slots.filter(t=>t&&!t.lock).pop();if(t)seat(t,-1);return}
   const k=/^Key[A-Z]$/.test(e.code)?e.code[3].toLowerCase():'';const t=k&&cur.tiles.find(t=>t.slot<0&&t.c===k);if(t)tap(t)});
-const pick=e=>{const g=e.target.closest('.spot');if(g){e.preventDefault();open(g.dataset.k)}};
+const pick=e=>{const g=e.target.closest('.spot');if(g){e.preventDefault();editing?editor(k=>k.word(g.dataset.k)):open(g.dataset.k)}};
 $('world').addEventListener('click',pick);$('world').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')pick(e)});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){at=+b.dataset.w;map()}});
 
@@ -207,8 +229,8 @@ const ask=()=>{const q=Q.qs[Q.i],ws=WORLDS[at].words;Q.wait=false;$('qn').textCo
   $('opts').innerHTML=op.map((w,i)=>`<button data-o="${w}" ${q.k?'':`aria-label="ציור ${i+1}"`}>${q.k?w:`<svg viewBox="-10 -20 420 400">${blank(WORDS[w])}</svg>`}</button>`).join('');if(!q.k)speak(q.w,true)};
 $('opts').onclick=e=>{const b=e.target.closest('button');if(!b||!Q||Q.wait)return;Q.wait=true;const q=Q.qs[Q.i],me=Q,ok=b.dataset.o===q.w;b.className=ok?'ok':'no';if(ok){Q.ok++;fx(523,784)}else{fx(220,196);$('opts').querySelector(`[data-o="${q.w}"]`).className='ok'}
   setTimeout(()=>{if(Q!==me)return;Q.i++;Q.i<Q.qs.length?ask():over()},ok?700:1700)};
-const over=()=>{const n=Q.ok,m=Q.qs.length,win=n>=6,first=win&&!P.ch[at];Q=null;if(first){P.ch[at]=1;P.hat=at+1;save()}if(win)fx(523,659,784,1047);
-  map();modal(`<h2>${win?'עברתם את האתגר!':'כמעט!'}</h2><p>${n} תשובות נכונות מתוך ${m}. ${first?`קיבלתם 30 נקודות ו${WORLDS[at].prize} לנבט.`:win?'את הפרס כבר קיבלתם.':'צריך לפחות 6 כדי לזכות בפרס.'}</p>${first?`<svg viewBox="0 0 160 180" style="height:150px;display:block;margin:8px auto">${nevet(P.hat)}</svg>`:''}<div class="row"><button class="go" data-a="close">המשך</button></div>`)};
+const over=()=>{const n=Q.ok,m=Q.qs.length,min=Math.ceil(m*NUM.win/100),win=n>=min,first=win&&!P.ch[at];Q=null;if(first){P.ch[at]=NUM.chal;P.hat=at+1;save()}if(win)fx(523,659,784,1047);
+  map();modal(`<h2>${win?'עברתם את האתגר!':'כמעט!'}</h2><p>${n} תשובות נכונות מתוך ${m}. ${first?`קיבלתם ${NUM.chal} נקודות ו${esc(WORLDS[at].prize)} לנבט.`:win?'את הפרס כבר קיבלתם.':`צריך לפחות ${min} כדי לזכות בפרס.`}</p>${first?`<svg viewBox="0 0 160 180" style="height:150px;display:block;margin:8px auto">${nevet(P.hat)}</svg>`:''}<div class="row"><button class="go" data-a="close">המשך</button></div>`)};
 $('chal').onclick=quiz;$('qsay').onclick=()=>Q&&Q.i<Q.qs.length&&speak(Q.qs[Q.i].w,true);$('qback').onclick=()=>{Q=null;map()};
 
 /* ---------- Player and leaderboard windows ---------- */
@@ -220,7 +242,7 @@ const close=()=>{$('pane').hidden=true;aside(false);$('box').innerHTML='';if(las
 const ERR={code:'הקוד לא נכון. בדקו אותו עם המורה.',closed:'ההרשמה לקבוצה הזאת סגורה. פנו למורה.',busy:'יותר מדי נרשמים כרגע. נסו שוב מאוחר יותר.',name:'השם צריך להיות באורך 2 עד 20 תווים: אותיות, מספרים, רווח, נקודה או מקף.',pass:'הסיסמה צריכה להיות באורך 6 תווים לפחות.',taken:'השם הזה כבר תפוס. הוסיפו אות או בחרו שם אחר.',login:'השם או הסיסמה לא נכונים.',nostaff:'אין הרשאת ניהול לשם הזה. תלמידים פשוט כותבים את השם במסך הראשון.',suspended:'הגישה שלך לניהול מושהית כרגע. פנו למנהל הראשי.',pass8:'סיסמה של מנהל צריכה להיות באורך 8 תווים לפחות.',offercode:'קוד האישור לא נכון. בקשו אותו שוב מהמנהל הראשי.',offer:'ההזמנה כבר לא בתוקף. בקשו מהמנהל הראשי הזמנה חדשה.',rude:'השם הזה לא מתאים. בחרו שם אחר.',reserved:'השם הזה שמור לצוות. הוסיפו אות או בחרו שם אחר.',which:'יש כמה תלמידים בשם הזה. כתבו גם את קוד הקבוצה.',locked:'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',net:'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.'};
 const err=k=>{const e=$('err');if(e)e.textContent=ERR[k]||'משהו השתבש. נסו שוב.'};
 const goodName=n=>/^(?=.*[A-Za-zא-ת])[A-Za-z0-9א-ת .'׳_-]{2,20}$/.test(n);
-const hats=()=>`<p style="margin-top:14px;font-weight:600">מה נבט לובש</p><div class="hats">${[0,1,2,3,4,5,6].map(i=>`<button data-hat="${i}" aria-pressed="${P.hat===i}" ${i&&!P.ch[i-1]?'disabled':''}><svg viewBox="0 0 160 180">${nevet(i)}</svg>${i?WORLDS[i-1].prize:'בלי'}</button>`).join('')}</div>`;
+const hats=()=>`<p style="margin-top:14px;font-weight:600">מה נבט לובש</p><div class="hats">${[0,1,2,3,4,5,6].map(i=>`<button data-hat="${i}" aria-pressed="${P.hat===i}" ${i&&!P.ch[i-1]&&!boss()?'disabled':''}><svg viewBox="0 0 160 180">${nevet(i)}</svg>${i?esc(WORLDS[i-1].prize):'בלי'}</button>`).join('')}</div>`;
 let gcode='',gname='',ask1=null;
 const people=(msg,reg)=>{const m=msg?`<p>${esc(msg)}</p>`:'';
   const day=t=>new Date(t).toLocaleString('he-IL',{weekday:'long',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}),kid=db.role==='player'||!db.role;
@@ -229,16 +251,17 @@ const people=(msg,reg)=>{const m=msg?`<p>${esc(msg)}</p>`:'';
     if(reg==='staff')return modal(`<h2>כניסת צוות</h2><p>למנהלים ולמורים בלבד.</p>${m}<form data-f="staff">${pw('כניסה לניהול')}</form>`);
     if(db.token){
       if(reg==='release')return modal(`<h2>שחרור המכשיר</h2><p>לצוות בלבד. אחרי השחרור תלמיד אחר יוכל לכתוב כאן את שמו. הנקודות של ${esc(db.now)} נשמרות.</p><form data-f="release">${pw('שחרור')}</form>`);
-      if(reg==='name')return modal(`<h2>עריכת השם</h2>${db.until>Date.now()?`<p>השם כבר שונה השבוע. אפשר לשנות שוב ב${day(db.until)}.</p><div class="row"><button class="go" data-a="people">הבנתי</button></div>`:`<p>הנקודות עוברות עם השם החדש. אחרי השינוי אפשר לשנות שוב רק בעוד שבוע.</p><form data-f="name"><label>השם החדש<input name="n" maxlength="20" required autocomplete="off" value="${esc(db.now)}"></label><p id="err" role="alert"></p><div class="row"><button class="go">שמירת השם</button><button type="button" data-a="people">ביטול</button></div></form>`}`);
-      return modal(`<h2>${esc(db.now)}</h2>${m}<p>${score()} נקודות, ${Object.keys(P.w).length} מתוך ${LIST.length} מילים.</p>${hats()}<div class="row"><button class="go" data-a="close">המשך לשחק</button>${kid?'<button data-a="name">עריכת השם</button>':'<button data-a="out">התנתקות</button>'}</div>${kid?'<p style="margin-top:14px"><button class="small" data-a="release">לצוות: שחרור המכשיר</button></p>':''}`)}
-    return modal(`<svg viewBox="0 0 160 180" style="height:120px;display:block;margin:0 auto" aria-hidden="true">${nevet(0)}</svg><h2 style="text-align:center">ברוכים הבאים לגן האותיות</h2>${m}${gname?`<p style="text-align:center;font-weight:600">מצטרפים לקבוצה ${esc(gname)}</p>`:''}<form data-f="join"><label>איך קוראים לכם?<input name="n" maxlength="20" required autocomplete="off" placeholder="למשל: דנה כ."></label><small>שם פרטי ואות ראשונה של שם המשפחה. השם יופיע בטבלת השיאים.</small>${gname?'':`<details><summary>יש לי קוד קבוצה</summary><input name="c" maxlength="16" autocomplete="off" aria-label="קוד הקבוצה" value="${esc(gcode)}"></details>`}<p id="err" role="alert"></p><button class="go big">מתחילים</button></form><div class="row" style="justify-content:space-between"><button data-a="board">טבלת שיאים</button><button data-a="staff">כניסת צוות</button></div>`)}
+      if(reg==='name')return modal(`<h2>עריכת השם</h2>${db.until>Date.now()?`<p>השם כבר שונה לא מזמן. אפשר לשנות שוב ב${day(db.until)}.</p><div class="row"><button class="go" data-a="people">הבנתי</button></div>`:`<p>הנקודות עוברות עם השם החדש. ${NUM.rename?`אחרי השינוי אפשר לשנות שוב רק בעוד ${NUM.rename===1?'יום':NUM.rename===7?'שבוע':NUM.rename+' ימים'}.`:''}</p><form data-f="name"><label>השם החדש<input name="n" maxlength="20" required autocomplete="off" value="${esc(db.now)}"></label><p id="err" role="alert"></p><div class="row"><button class="go">שמירת השם</button><button type="button" data-a="people">ביטול</button></div></form>`}`);
+      return modal(`<h2>${esc(db.now)}</h2>${m}<p>${score()} נקודות, ${LIST.filter(done).length} מתוך ${LIST.length} מילים.</p>${hats()}<div class="row"><button class="go" data-a="close">המשך לשחק</button>${kid?'<button data-a="name">עריכת השם</button>':'<button data-a="out">התנתקות</button>'}</div>${kid?'<p style="margin-top:14px"><button class="small" data-a="release">לצוות: שחרור המכשיר</button></p>':''}`)}
+    return modal(`<svg viewBox="0 0 160 180" style="height:120px;display:block;margin:0 auto" aria-hidden="true">${nevet(0)}</svg><h2 style="text-align:center" data-hello>${esc(TEXT.hello)}</h2>${m}${gname?`<p style="text-align:center;font-weight:600">מצטרפים לקבוצה ${esc(gname)}</p>`:''}<form data-f="join"><label>איך קוראים לכם?<input name="n" maxlength="20" required autocomplete="off" placeholder="למשל: דנה כ."></label><small>שם פרטי ואות ראשונה של שם המשפחה. השם יופיע בטבלת השיאים.</small>${gname?'':`<details><summary>יש לי קוד קבוצה</summary><input name="c" maxlength="16" autocomplete="off" aria-label="קוד הקבוצה" value="${esc(gcode)}"></details>`}<p id="err" role="alert"></p><button class="go big">מתחילים</button></form><div class="row" style="justify-content:space-between">${ON.board?'<button data-a="board">טבלת שיאים</button>':'<span></span>'}<button data-a="staff">כניסת צוות</button></div>`)}
   const names=Object.keys(db.players);
-  modal(`<h2>${db.now?esc(db.now):'מי משחק?'}</h2>${m}${db.now?`<p>${score()} נקודות, ${Object.keys(P.w).length} מתוך ${LIST.length} מילים.</p>${hats()}`:''}
+  modal(`<h2>${db.now?esc(db.now):'מי משחק?'}</h2>${m}${db.now?`<p>${score()} נקודות, ${LIST.filter(done).length} מתוך ${LIST.length} מילים.</p>${hats()}`:''}
   ${names.filter(n=>n!==db.now).length?`<div class="row">${names.filter(n=>n!==db.now).map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
   <form data-f="local"><label>שחקן חדש, בכינוי ולא בשם מלא<input name="n" maxlength="16" required autocomplete="off"></label><p id="err" role="alert"></p><div class="row"><button class="go">הוספה והתחלה</button>${db.now?'<button type="button" data-a="close">המשך לשחק</button><button type="button" data-a="del">מחיקת השחקן</button>':''}</div></form><p style="font-size:15px">השחקנים נשמרים רק במכשיר הזה.</p>`)};
-const enter=(n,state)=>{db.now=n;P=clean(state);at=0;while(at<5&&isOpen(at+1))at++;keep();close();Q=null;map()};
+const enter=(n,state)=>{db.now=n;P=clean(state);at=0;while(at<5&&earnedIt(at+1))at++;keep();close();Q=null;map()};
 $('box').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.dataset.f,n=(f.n?f.n.value:'').trim().replace(/\s+/g,' ');
   if(k==='local'){if(!goodName(n))return err('name');if(Object.keys(db.players).some(x=>x.toLowerCase()===n.toLowerCase()))return err('taken');return enter(n,null)}
+  if(k==='ed')return; // the owner's editor handles its own forms
   const act=k,b=[...f.querySelectorAll('button')];b.forEach(x=>x.disabled=true);
   const went=r=>{db.players={};db.token=r.token;db.role=r.role;db.adj=r.adj|0;db.epoch=r.epoch|0;db.log={};db.until=0;enter(r.name,r.state)};
   try{
@@ -255,15 +278,28 @@ const greet=async()=>{ // the owner gets a personal welcome on every sign-in and
   if(!online||!db.token)return;let r;try{r=await rpc('hello')}catch(e){return}
   if(r.error){db.token='';keep();head();return people('כתבו שוב את השם כדי להמשיך.')}
   db.role=r.role;sync(r);if(r.offer&&!cur&&$('pane').hidden)return welcome();if(r.role!=='owner'||cur||!$('pane').hidden)return;const h=new Date().getHours();
-  modal(`<svg viewBox="0 0 160 180" style="height:140px;display:block;margin:0 auto 6px">${nevet(6)}</svg><h2 style="text-align:center">${h<5?'לילה טוב':h<12?'בוקר טוב':h<18?'צהריים טובים':'ערב טוב'}, ${esc(r.name)}!</h2><p style="text-align:center">הגן הזה פורח בזכותך. ${r.players===1?'תלמיד אחד לומד':r.players+' תלמידים לומדים'} כאן אנגלית${r.notes?`, ו${r.notes===1?'הודעה חדשה אחת מחכה':'־'+r.notes+' הודעות חדשות מחכות'} לך`:''}.</p><div class="row" style="justify-content:center"><button class="go" data-a="close">לגן</button><button data-a="admin">דף הניהול</button></div>`);fx(523,659,784,1047)};
+  modal(`<svg viewBox="0 0 160 180" style="height:140px;display:block;margin:0 auto 6px">${nevet(6)}</svg><h2 style="text-align:center">${h<5?'לילה טוב':h<12?'בוקר טוב':h<18?'צהריים טובים':'ערב טוב'}, ${esc(r.name)}!</h2><p style="text-align:center">הגן הזה פורח בזכותך. ${r.players===1?'תלמיד אחד לומד':r.players+' תלמידים לומדים'} כאן אנגלית${r.notes?`, ו${r.notes===1?'הודעה חדשה אחת מחכה':'־'+r.notes+' הודעות חדשות מחכות'} לך`:''}.</p><div class="row" style="justify-content:center"><button class="go" data-a="close">לגן</button><button data-a="edit">עריכת המשחק</button><button data-a="admin">דף הניהול</button></div>`);fx(523,659,784,1047)};
 const stored=()=>{try{return JSON.parse(localStorage.getItem(KEY)).token===db.token}catch(e){return false}};
 const bye=()=>{if(db.now)delete db.players[db.now];db.now='';db.token='';db.role='';db.adj=0;db.epoch=0;db.log={};db.until=0;P=fresh();at=0;keep();map();people()};
 $('box').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
   if(b.dataset.hat){P.hat=+b.dataset.hat;save();people()}else if('n' in b.dataset)enter(b.dataset.n,db.players[b.dataset.n]);
-  else if(a==='close')locked()?people():close();else if(a==='out'){rpc('logout').catch(()=>{});bye()}else if(a==='board')$('board').onclick();else if(a==='yes')bye();else if(a==='people')people();else if(a==='staff'||a==='name'||a==='release')people('',a);else if(a==='itsme'&&ask1){b.disabled=true;rpc('join',{...ask1,confirm:true}).then(r=>{if(r.error)return people(ERR[r.error]);db.players={};db.token=r.token;db.role=r.role;db.adj=r.adj|0;db.epoch=r.epoch|0;db.log={};db.until=0;enter(r.name,r.state);greet()}).catch(()=>people(ERR.net))}else if(a==='admin')location.href='admin';else if(a==='all'||a==='mine')board(a==='all');
+  else if(a==='close')locked()?people():close();else if(a==='out'){rpc('logout').catch(()=>{});bye()}else if(a==='board')$('board').onclick();else if(a==='yes')bye();else if(a==='people')people();else if(a==='staff'||a==='name'||a==='release')people('',a);else if(a==='itsme'&&ask1){b.disabled=true;rpc('join',{...ask1,confirm:true}).then(r=>{if(r.error)return people(ERR[r.error]);db.players={};db.token=r.token;db.role=r.role;db.adj=r.adj|0;db.epoch=r.epoch|0;db.log={};db.until=0;enter(r.name,r.state);greet()}).catch(()=>people(ERR.net))}else if(a==='admin')location.href='admin';else if(a==='edit'){close();edit(true)}else if(a==='all'||a==='mine')board(a==='all');
   else if(a==='del')modal(`<h2>למחוק את ${esc(db.now)}?</h2><p>כל הנקודות, הכוכבים והפרסים יימחקו. אי אפשר לשחזר אותם.</p>${online?'<form data-f="del"><label>סיסמה<input name="p" type="password" required autocomplete="current-password"></label><p id="err" role="alert"></p><div class="row"><button>מחיקה לתמיד</button><button type="button" class="go" data-a="people">ביטול</button></div></form>':'<div class="row"><button class="go" data-a="people">ביטול</button><button data-a="yes">מחיקה לתמיד</button></div>'}`)});
 $('who').onclick=()=>people();
 $('staff').onclick=()=>{location.href='admin'};
+/* The editor is a separate file that only the owner's screen loads */
+const editor=async f=>{if(!boss())return;if(!kit){try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='edit.js';s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
+    kit=window.GARDEN_EDITOR({$,esc,rpc,modal,close,WORDS,WORLDS,WORDS0,WORLDS0,NUM0,ON0,TEXT0,make,isWord,has,norm,
+      draw:o=>{delete cache[o.w];const s=drawn(o);delete cache[o.w];return s},now:()=>({live,NUM,ON,TEXT,at}),
+      put:r=>{const x={rev:r.rev,game:r.game};try{localStorage.setItem(GAME,JSON.stringify(x))}catch(e){}take(x);next1=null;cur=null;Q=null;map()},
+      reload:async()=>{await pull();if(next1){take(next1);next1=null;cur=null;Q=null;map()}},play:k=>{close();open(k)},out:()=>{db.token='';keep();people('','staff')}})}
+  catch(e){return modal(`<h2>העורך לא נטען</h2><p>${ERR.net}</p><div class="row"><button class="go" data-a="close">סגירה</button></div>`)}}
+  f(kit)};
+const edit=on=>{if(!boss())return;editing=on;Q=null;cancelAnimationFrame(raf);map()};
+$('edit').onclick=()=>edit(!editing);
+$('edit1').onclick=()=>{const k=cur&&cur.o.w;if(k)editor(x=>x.word(k))};
+$('tools').innerHTML='<button data-t="world">עריכת העולם</button><button data-t="settings">הגדרות המשחק</button><button data-t="versions">גרסאות</button>';
+$('tools').onclick=e=>{const b=e.target.closest('button');if(b)editor(k=>k[b.dataset.t]())};
 $('exit').onclick=()=>{if(online){if(db.role&&db.role!=='player'){rpc('logout').catch(()=>{});bye()}return}people()};
 $('board').onclick=()=>board(false);
 const board=async all=>{let info={};if(!online&&locked())return people();let rows;
@@ -277,11 +313,12 @@ addEventListener('pointerdown',()=>{if(db.music&&!tune)playMusic()},{once:true})
 let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{if(drag)return;if(cur){if(cur.phase===1){lay();cur.slots.forEach((t,i)=>{if(t&&t.lock)S.querySelector(`[data-s="${i}"]`).style.fill='#a8eaa0'})}else if(cur.phase>1.5)still()}else if(!$('map').hidden)map()},150)});
 
 /* ---------- Start ---------- */
-const start=s=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d==='object'){db.sound=d.sound!==false;db.music=!!d.music;db.token=typeof d.token==='string'?d.token:'';db.role=typeof d.role==='string'?d.role:'';db.adj=d.adj|0;db.epoch=d.epoch|0;db.until=+d.until||0;db.log=d.log&&typeof d.log==='object'?d.log:{};for(const n of Object.keys(d.players||{}))if(goodName(n))db.players[n]=clean(d.players[n]);if(db.players[d.now])db.now=d.now}}catch(e){}
-  if(db.now){P=db.players[db.now];while(at<5&&isOpen(at+1))at++}
-  if(s&&s.at<6&&isOpen(s.at))at=s.at;map();const want=location.hash==='#staff';const gm=location.hash.match(/^#g=(.+)$/);if(want||gm)history.replaceState(null,'',location.pathname);
+const start=s=>{if(online)try{const x=JSON.parse(localStorage.getItem(GAME));if(x&&x.game)take(x)}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d==='object'){db.sound=d.sound!==false;db.music=!!d.music;db.token=typeof d.token==='string'?d.token:'';db.role=typeof d.role==='string'?d.role:'';db.adj=d.adj|0;db.epoch=d.epoch|0;db.until=+d.until||0;db.log=d.log&&typeof d.log==='object'?d.log:{};for(const n of Object.keys(d.players||{}))if(goodName(n))db.players[n]=clean(d.players[n]);if(db.players[d.now])db.now=d.now}}catch(e){}
+  if(db.now){P=db.players[db.now];while(at<5&&earnedIt(at+1))at++}
+  if(s&&s.at<6&&isOpen(s.at))at=s.at;if(location.hash==='#edit'){history.replaceState(null,'',location.pathname);editing=boss()}map();pull();const want=location.hash==='#staff';const gm=location.hash.match(/^#g=(.+)$/);if(want||gm)history.replaceState(null,'',location.pathname);
   if(gm&&online){try{gcode=decodeURIComponent(gm[1]).slice(0,16)}catch(e){}if(gcode)(db.token?rpc('attach',{code:gcode}).then(r=>{if(r.group)modal(`<h2>הצטרפתם לקבוצה ${esc(r.group)}</h2><p>הנקודות שלכם נשמרו.</p><div class="row"><button class="go" data-a="close">המשך</button></div>`);else if(r.error==='taken')modal(`<h2>השם תפוס בקבוצה</h2><p>כבר יש בקבוצה ${esc(db.now)}. שנו את השם ופתחו שוב את הקישור.</p><div class="row"><button class="go" data-a="name">עריכת השם</button></div>`)}):rpc('group',{code:gcode}).then(r=>{if(r.ok)gname=r.name;if(locked())people(r.ok?'':'קישור הקבוצה לא תקף. בקשו מהמורה קישור חדש.')})).catch(()=>{})}
-  if(locked())people(want?'':undefined,want?'staff':undefined);else{if(s&&WORDS[s.k])open(s.k);push();greet()}};
+  if(locked())people(want?'':undefined,want?'staff':undefined);else{if(s&&WORDS[s.k])open(s.k);push();if(!editing)greet()}};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({at,k:cur&&cur.phase<4?cur.o.w:''}));
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
