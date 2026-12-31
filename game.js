@@ -82,10 +82,10 @@ const map=()=>{
   show('map');cur=null;head();const S=$('world'),w=WORLDS[at],r=S.getBoundingClientRect(),tall=r.width<r.height*1.05,bw=tall?760:1200,bh=tall?1130:760,ar=r.width/r.height||1.5,W=Math.max(bw,bh*ar),H=Math.max(bh,bw/ar),ox=(W-bw)/2,oy=(H-bh)/2;bg=w.bg;
   $('tabs').innerHTML=WORLDS.map((x,i)=>`<button data-w="${i}" aria-current="${i===at}" ${isOpen(i)?'':'disabled'}>${x.name}<small>${isOpen(i)?`${stars(i)} מתוך 18 כוכבים${P.ch[i]?', אתגר הושלם':''}`:'נעול'}</small></button>`).join('');
   S.setAttribute('viewBox',`0 0 ${W} ${H}`);S.setAttribute('preserveAspectRatio','xMidYMid meet');S.setAttribute('aria-label',w.name);S.style.background=`linear-gradient(${bg[0]},${bg[1]} 45%,${bg[3]} 90%)`;
-  S.innerHTML=SCENES[at](W,H)+w.words.map((k,i)=>{const o=WORDS[k],c=tall?2:3,s=.64,cw=bw/c,x=ox+cw*(i%c+.5)-200*s,y=oy+(tall?76:78)+Math.floor(i/c)*(tall?356:350),p=P.w[k],tw=o.he.length*18+36;
+  S.innerHTML=SCENES[at](W,H)+w.words.map((k,i)=>{const o=WORDS[k],c=tall?2:3,s=.64,cw=bw/c,x=ox+cw*(i%c+.5)-200*s,y=oy+(tall?76:78)+Math.floor(i/c)*(tall?356:350),p=P.w[k],tw=k.length*18+40;
     return`<g class="spot" tabindex="0" role="button" data-k="${k}" aria-label="${p?`${k}, ${o.he}, ${p[0]} כוכבים`:`חידה ${i+1}, עדיין לא נפתרה`}"><rect class="halo" x="${x-24}" y="${y-54}" width="${400*s+48}" height="332" rx="34"/>
     <g transform="translate(${x} ${y}) scale(${s})">${p?drawn(o):`<circle cx="200" cy="180" r="128" fill="#17324d" opacity=".82"/><circle cx="200" cy="180" r="128" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="22 16"/><text class="qm" x="200" y="232">?</text>`}</g>
-    ${p?`<g class="tag" transform="translate(${x+200*s} ${y-24})"><rect x="${-tw/2}" y="-24" width="${tw}" height="42" rx="15"/><text y="7" direction="rtl">${o.he}</text></g>`:''}
+    ${p?`<g class="tag" transform="translate(${x+200*s} ${y-24})"><rect x="${-tw/2}" y="-24" width="${tw}" height="42" rx="15"/><text y="7">${k}</text></g>`:''}
     ${[0,1,2].map(n=>star(x+200*s+(n-1)*38,y+252,16,p&&n<p[0])).join('')}</g>`}).join('');
   const all=w.words.every(done);$('chal').hidden=!all;$('chal').textContent=P.ch[at]?'אתגר שוב':'אתגר העולם';
   $('tip').textContent=P.ch[at]?`זכיתם ב${w.prize}! אפשר להלביש אותי בכפתור השחקן.`:all?`פתרתם הכול! עכשיו האתגר, והפרס הוא ${w.prize}.`:stars(at)>=NEED&&at<5?'העולם הבא נפתח! אפשר להמשיך גם כאן.':`בחרו סימן שאלה ופתרו את החידה. ${at<5?`${NEED} כוכבים פותחים את העולם הבא.`:''}`;
@@ -102,13 +102,14 @@ const open=k=>{const o=WORDS[k];
 const S=$('stage');let raf=0;
 const HINT=['רמז: הציור','רמז: לשמוע','רמז: אות'];
 const phase=()=>{const c=cur,o=c.o;
-  $('steps').innerHTML=['בונים','לעברית','לאנגלית'].map((t,i)=>`<span class="${i+1<c.phase?'ok':''}" aria-current="${i+1===c.phase}">${t}</span>`).join('');
+  $('steps').innerHTML=['בונים','כותבים מהזיכרון'].map((t,i)=>`<span class="${i*2+2<c.phase?'ok':''}" aria-current="${i===(c.phase<3?0:c.phase<4?1:2)}">${t}</span>`).join('');
   const r=$('riddle');r.className=c.phase===3?'heb':'';r.dir='rtl';
-  r.textContent=c.phase===1?o.q:c.phase===2?'מה המילה הזאת בעברית?':c.phase===3?o.he:'כל הכבוד!';
-  $('hint').hidden=$('read').hidden=c.phase!==1;$('ask').hidden=c.phase!==2&&c.phase!==3;$('next').hidden=c.phase!==4;
+  r.textContent=c.phase===1?o.q:c.phase===2?'הצלחתם!':c.phase===3?o.he:'כל הכבוד!';
+  $('hint').hidden=$('read').hidden=c.phase!==1;$('ask').hidden=c.phase!==3;$('next').hidden=c.phase!==2&&c.phase!==4;
   $('key').style.display=c.phase===1?'':'none';
   if(c.phase===1){say('איך אומרים את זה באנגלית? גררו את האותיות. יש גם אותיות מיותרות!');peek()}
-  if(c.phase===2||c.phase===3){const i=$('ans');i.value='';i.dir=c.phase===2?'rtl':'ltr';i.lang=c.phase===2?'he':'en';i.placeholder=c.phase===2?'כתבו בעברית':'Write in English';say(c.phase===2?'הביטו במה שבניתם וכתבו את התרגום.':'עכשיו מהזיכרון: כתבו את המילה באנגלית.');i.focus({preventScroll:true})}
+  if(c.phase===2){say('הביטו במילה וזכרו איך כותבים אותה. מיד היא תיעלם!');$('next').textContent='זכרתי, ממשיכים';$('next').focus({preventScroll:true})}
+  if(c.phase===3){const i=$('ans');i.value='';i.dir='ltr';i.lang='en';i.placeholder='Write in English';say('עכשיו מהזיכרון: כתבו את המילה באנגלית.');i.focus({preventScroll:true})}
   hintLabel()};
 const hintLabel=()=>{$('hint').textContent=HINT[Math.min(cur.hints,2)]};
 const say=t=>{$('say1').textContent=t};
@@ -145,32 +146,32 @@ const morph=()=>{const c=cur,o=c.o,[bx,by,K]=big(),cs=cells(o),t0=performance.no
     if(t<1)raf=requestAnimationFrame(tick);else{c.pts++;c.phase=2;phase();still(true)}};
   raf=requestAnimationFrame(tick)};
 const confetti=(x,y,r)=>calm?'':[...Array(20)].map((_,i)=>{const a=i/10*PI,d=r+Math.random()*110;return`<rect class="bit" style="--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px" x="${x}" y="${y}" width="13" height="13" rx="3" fill="${['#ffc928','#d93c2a','#fff','#a66bff','#4f8df0'][i%5]}"/>`}).join('');
-/* phase 2: built object. phase 3: the picture only, no letters. phase 4: object with the Hebrew above it */
-const still=party=>{const c=cur,o=c.o;c.W=S.clientWidth;c.H=S.clientHeight;S.setAttribute('viewBox',`0 0 ${c.W} ${c.H}`);const[bx,by,K]=big(),tw=o.he.length*20+44;
+/* phase 2: built object, the English word above it. phase 3: the picture only, no letters. phase 4: like 2, with stars */
+const still=party=>{const c=cur,o=c.o;c.W=S.clientWidth;c.H=S.clientHeight;S.setAttribute('viewBox',`0 0 ${c.W} ${c.H}`);const[bx,by,K]=big(),tw=o.w.length*20+48;
   S.innerHTML=`<g transform="translate(${bx} ${by}) scale(${K})"><g class="${o.an?'a-'+o.an:''}">${c.phase===3?blank(o):drawn(o)}</g></g>`+(party?confetti(c.W/2,by+170*K,130*K):'')+
-   (c.phase===4?`<g transform="translate(${c.W/2} 28)"><g class="lab"><rect x="${-tw/2}" y="-25" width="${tw}" height="50" rx="16"/><text y="12" direction="rtl">${o.he}</text></g></g>`+[0,1,2].map(n=>star(c.W/2+tw/2+30+n*34,28,15,n<c.stars)).join(''):'');
+   (c.phase!==3?`<g transform="translate(${c.W/2} 28)"><g class="lab"><rect x="${-tw/2}" y="-25" width="${tw}" height="50" rx="16"/><text y="12">${o.w}</text></g></g>`+(c.phase===4?[0,1,2].map(n=>star(c.W/2+tw/2+30+n*34,28,15,n<c.stars)).join(''):''):'');
   S.setAttribute('aria-label',c.phase===3?o.he:o.w)};
 
-/* ---------- Steps 2 and 3: writing ---------- */
+/* ---------- Writing from memory ---------- */
 const KEYS={q:'/',w:"'",e:'ק',r:'ר',t:'א',y:'ט',u:'ו',i:'ן',o:'ם',p:'פ',a:'ש',s:'ד',d:'ג',f:'כ',g:'ע',h:'י',j:'ח',k:'ל',l:'ך',';':'ף',z:'ז',x:'ס',c:'ב',v:'ה',b:'נ',n:'מ',m:'צ',',':'ת','.':'ץ'},BACK=Object.fromEntries(Object.entries(KEYS).map(([a,b])=>[b,a]));
-$('ans').addEventListener('input',e=>{if(e.isComposing||!cur)return;const i=e.target,p=i.selectionStart,he=cur.phase===2; // the keyboard may still be on the other language
+$('ans').addEventListener('input',e=>{if(e.isComposing||!cur)return;const i=e.target,p=i.selectionStart; // the keyboard may still be on Hebrew
   const typed=e.data&&e.data.length===1?e.data.toLowerCase():'';if(!typed)return;
-  const swap=he?(/[a-z]/.test(typed)||/[;,.]/.test(typed)?KEYS[typed]:''):(/[א-ת/']/.test(typed)?BACK[typed]:'');
+  const swap=/[א-ת/']/.test(typed)?BACK[typed]:'';
   if(swap){i.value=i.value.slice(0,p-1)+swap+i.value.slice(p);i.setSelectionRange(p,p)}});
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\u0591-\u05C7]/g,'').replace(/[.,!?"'׳״`]/g,'').replace(/[-־\s]+/g,' ').trim();
 const far=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return p[b.length]};
-$('ask').addEventListener('submit',e=>{e.preventDefault();const c=cur;if(!c||c.phase!==2&&c.phase!==3)return;const v=norm($('ans').value);if(!v)return say('כתבו תשובה ואז לחצו על בדיקה.');
-  const ok=c.phase===2?c.o.ok.map(norm):[c.o.w];
-  if(ok.includes(v)){if(!c.shown)c.pts++;c.tries=0;c.shown=false;fx(523,784);if(c.phase===2){c.phase=3;phase();still()}else finish();return}
+$('ask').addEventListener('submit',e=>{e.preventDefault();const c=cur;if(!c||c.phase!==3)return;const v=norm($('ans').value);if(!v)return say('כתבו תשובה ואז לחצו על בדיקה.');
+  const ok=[c.o.w];
+  if(ok.includes(v)){if(!c.shown)c.pts++;c.tries=0;c.shown=false;fx(523,784);finish();return}
   c.tries++;c.bad++;if(!ok.some(w=>w.length>2&&far(w,v)===1))c.miss++;fx(220,196);$('ans').classList.remove('bad');void $('ans').offsetWidth;$('ans').classList.add('bad');$('ans').select();
-  if(c.tries>=3){c.shown=true;say(`התשובה היא: ${c.phase===2?c.o.he.split(',')[0]:c.o.w}. כתבו אותה כדי לזכור.`)}
+  if(c.tries>=3){c.shown=true;say(`התשובה היא: ${c.o.w}. כתבו אותה כדי לזכור.`)}
   else if(ok.some(w=>w.length>2&&far(w,v)===1))say('כמעט! בדקו שוב את האיות.');
-  else say(c.tries===2?`עוד ניסיון. האות הראשונה היא ${(c.phase===2?c.o.he:c.o.w)[0]}`:'עוד לא. נסו שוב!')});
+  else say(c.tries===2?`עוד ניסיון. האות הראשונה היא ${c.o.w[0]}`:'עוד לא. נסו שוב!')});
 const finish=()=>{const c=cur,o=c.o,old=P.w[o.w];c.stars=Math.max(1,3-(c.hints>0)-(c.bad>1));const ms=Date.now()-c.t0;c.base=Math.max(32,40-2*(c.miss>>1));c.pts=c.base+(!online&&ms<=(10+4*o.w.length)*1e3&&Math.random()<.5?1+Math.floor(Math.random()*3):0);c.first=!old&&online;if(!old&&online)db.log[o.w]={miss:c.miss,ms};
   P.w[o.w]=old?[Math.max(old[0],c.stars),old[1]]:[c.stars,c.pts];c.phase=4;phase();still(true);speak(o.w);
   say(old?'פתרתם שוב! על מילה שכבר נפתרה מקבלים כוכבים, לא נקודות.':earned(c.base,c.pts-c.base));
   $('next').textContent=WORLDS[at].words.some(w=>!done(w))?'למילה הבאה':'לעולם';$('next').focus({preventScroll:true});save()};
-$('next').onclick=()=>{const w=WORLDS[at].words,i=w.indexOf(cur.o.w),n=[...w.slice(i+1),...w.slice(0,i)].find(k=>!done(k));n?open(n):map()};
+$('next').onclick=()=>{if(cur.phase===2){cur.phase=3;phase();return still()}const w=WORLDS[at].words,i=w.indexOf(cur.o.w),n=[...w.slice(i+1),...w.slice(0,i)].find(k=>!done(k));n?open(n):map()};
 $('back').onclick=()=>{cancelAnimationFrame(raf);try{speechSynthesis.cancel()}catch(e){}map()};
 $('read').onclick=()=>speak(cur.o.q,true,true);
 $('hint').onclick=()=>{const c=cur;if(c.phase!==1)return;c.hints++;
@@ -214,7 +215,7 @@ const locked=()=>online?!db.token:!db.now;
 let last=null;
 const modal=h=>{if($('pane').hidden)last=document.activeElement;$('box').innerHTML=h;$('box').querySelector('h2').id='boxh';$('pane').hidden=false;aside(true);const f=$('box').querySelector('input,button');if(f)f.focus()};
 const aside=on=>{for(const e of document.querySelectorAll('header,main'))e.inert=on};
-const close=()=>{$('pane').hidden=true;aside(false);$('box').innerHTML='';if(last&&last.isConnected)last.focus();if(cur&&(cur.phase===2||cur.phase===3))$('ans').focus()};
+const close=()=>{$('pane').hidden=true;aside(false);$('box').innerHTML='';if(last&&last.isConnected)last.focus();if(cur&&cur.phase===3)$('ans').focus()};
 const ERR={code:'הקוד לא נכון. בדקו אותו עם המורה.',closed:'ההרשמה לקבוצה הזאת סגורה. פנו למורה.',busy:'יותר מדי נרשמים כרגע. נסו שוב מאוחר יותר.',name:'השם צריך להיות באורך 2 עד 20 תווים: אותיות, מספרים, רווח, נקודה או מקף.',pass:'הסיסמה צריכה להיות באורך 6 תווים לפחות.',taken:'השם הזה כבר תפוס. הוסיפו אות או בחרו שם אחר.',login:'השם או הסיסמה לא נכונים.',nostaff:'אין הרשאת ניהול לשם הזה. תלמידים פשוט כותבים את השם במסך הראשון.',suspended:'הגישה שלך לניהול מושהית כרגע. פנו למנהל הראשי.',pass8:'סיסמה של מנהל צריכה להיות באורך 8 תווים לפחות.',offercode:'קוד האישור לא נכון. בקשו אותו שוב מהמנהל הראשי.',offer:'ההזמנה כבר לא בתוקף. בקשו מהמנהל הראשי הזמנה חדשה.',rude:'השם הזה לא מתאים. בחרו שם אחר.',reserved:'השם הזה שמור לצוות. הוסיפו אות או בחרו שם אחר.',which:'יש כמה תלמידים בשם הזה. כתבו גם את קוד הקבוצה.',locked:'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',net:'אין חיבור כרגע. בדקו את האינטרנט ונסו שוב.'};
 const err=k=>{const e=$('err');if(e)e.textContent=ERR[k]||'משהו השתבש. נסו שוב.'};
 const goodName=n=>/^(?=.*[A-Za-zא-ת])[A-Za-z0-9א-ת .'׳_-]{2,20}$/.test(n);
