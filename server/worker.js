@@ -79,8 +79,8 @@ const points = s => Object.values(s.w).reduce((a, x) => a + x[1], 0) + Object.va
 
 /* The owner's own version of the game. Only what differs from the built-in game is kept:
    words {key: {he,s,c,an,shape,emoji}}, worlds [{name,prize,bg,words}], num, on, text */
-const NUM = { word: [40, 10, 500], slip: [2, 0, 100], floor: [32, 10, 500], gift: [3, 0, 50], chal: [30, 5, 1000], need: [8, 0, 24], win: [75, 10, 100], rename: [7, 0, 365], guide: [1, 0, 6], idle: [11, 5, 120] };
-const ON = ['board', 'hint', 'memory', 'ask', 'voice', 'p_bella', 'p_riki', 'p_luna'];
+const NUM = { word: [40, 10, 500], slip: [2, 0, 100], floor: [32, 10, 500], gift: [3, 0, 50], chal: [30, 5, 1000], need: [8, 0, 24], win: [75, 10, 100], rename: [7, 0, 365], guide: [1, 0, 6], idle: [11, 5, 120], pace: [100, 60, 120] };
+const ON = ['board', 'hint', 'memory', 'ask', 'voice', 'slow', 'p_bella', 'p_riki', 'p_luna'];
 const TEXT = { title: 30, hello: 60, news: 200, ask1: 60, note: 160, start: 20, pick: 60, n_max: 12, n_bella: 12, n_riki: 12, n_luna: 12, g_hello: 160, g_first: 160, g_next: 160, g_wrong: 160, g_make: 160, g_drag: 160, g_turn: 160, h_listen: 120, h_make: 120, h_stuck: 120, h_drag: 120, h_done: 120, cheer: 400 };
 const numbers = G => Object.fromEntries(Object.entries(NUM).map(([k, x]) => [k, G.num && Object.hasOwn(G.num, k) ? G.num[k] : x[0]]));
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};

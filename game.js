@@ -7,7 +7,7 @@ let LIST=WORLDS.flatMap(w=>w.words);
 
 /* ---------- The owner's changes on top of the built-in game ---------- */
 const WORDS0={...WORDS},WORLDS0=WORLDS.map(w=>({...w}));
-const NUM0={word:40,slip:2,floor:32,gift:3,chal:30,need:8,win:75,rename:7,guide:1,idle:11},ON0={board:true,hint:true,memory:true,ask:true,voice:true,p_bella:true,p_riki:true,p_luna:true};
+const NUM0={word:40,slip:2,floor:32,gift:3,chal:30,need:8,win:75,rename:7,guide:1,idle:11,pace:100},ON0={board:true,hint:true,memory:true,ask:true,voice:true,slow:true,p_bella:true,p_riki:true,p_luna:true};
 const TEXT0={title:'גן האותיות',hello:'ברוכים הבאים לגן האותיות',news:'',ask1:'איך קוראים לכם?',note:'שם פרטי ואות ראשונה של שם המשפחה. השם יופיע בטבלת השיאים.',start:'מתחילים',pick:'מי ילווה אתכם?',
  n_max:'מקס',n_bella:'בלה',n_riki:'ריקי',n_luna:'לונה',
  g_hello:'שלום! אני {שם}, ואני אדריך אתכם. משהו חסר כאן. לחצו על הרמקול ותשמעו מה.',g_first:'שמעתם? המילה מתחילה באות {אות}. לחצו עליה!',g_next:'יופי! עכשיו לחצו על האות {אות}',g_wrong:'האות הזאת לא מתאימה כאן. לחצו עליה כדי להחזיר אותה.',g_make:'המילה מוכנה! לחצו "צרו!" וראו מה קורה.',g_drag:'קסם! המילה הפכה לחפץ. עכשיו גררו אותו אל העיגול הזוהר.',g_turn:'כל הכבוד, ככה יוצרים! עכשיו תורכם. הקשיבו ובנו לבד. יש שאלה? לחצו על הכפתור שלי למטה.',
@@ -73,10 +73,14 @@ const need=i=>Math.min(NUM.need,WORLDS[i].words.length*3),earnedIt=i=>i===0||ear
 let ac;
 const audio=()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac};
 const note=(f,t=0,l=.16,type='triangle',vol=.15)=>{try{const a=audio(),o=a.createOscillator(),g=a.createGain(),s=a.currentTime+t;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.001,s+l);o.connect(g).connect(a.destination);o.start(s);o.stop(s+l)}catch(e){}};
-const fx=(...n)=>{if(db.sound)n.forEach((f,i)=>note(f,i*.09,.25))};
+let fxEnd=0;const fx=(...n)=>{if(db.sound)fxEnd=performance.now()+n.length*90+120;if(db.sound)n.forEach((f,i)=>note(f,i*.09,.25))};
 let beat=0,tune=0;const SCALE=[262,294,330,392,440,523,587];let deg=2;
-const playMusic=()=>{clearInterval(tune);if(!db.music)return;tune=setInterval(()=>{if(document.hidden)return;if(beat%4===0)note([131,98,110,147][(beat>>2)%4],0,1.1,'sine',.07);if(beat%4!==3){deg=Math.min(6,Math.max(0,deg+Math.floor(Math.random()*3)-1));note(SCALE[deg],0,.5,'sine',.045)}beat++},360)};
-const speak=(t,force,he,pitch,done)=>{if(!db.sound&&!force)return;try{const u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices(),v=he?vs.find(v=>/^(he|iw)/.test(v.lang)):vs.find(v=>/^en[-_]US/.test(v.lang))||vs.find(v=>/^en/.test(v.lang));if(v)u.voice=v;u.lang=he?'he-IL':'en-US';u.rate=he?.95:.8;if(pitch)u.pitch=pitch;if(done)u.onend=u.onerror=done;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+const playMusic=()=>{clearInterval(tune);if(!db.music)return;tune=setInterval(()=>{if(document.hidden||VOICE.busy())return;if(beat%4===0)note([131,98,110,147][(beat>>2)%4],0,1.1,'sine',.07);if(beat%4!==3){deg=Math.min(6,Math.max(0,deg+Math.floor(Math.random()*3)-1));note(SCALE[deg],0,.5,'sine',.045)}beat++},360)};
+const device=(t,he,pitch,done)=>{try{const u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices(),v=he?vs.find(v=>/^(he|iw)/.test(v.lang)):vs.find(v=>/^en[-_]US/.test(v.lang)&&/google|samantha|natural|aria|jenny/i.test(v.name))||vs.find(v=>/^en[-_]US/.test(v.lang))||vs.find(v=>/^en/.test(v.lang));if(v)u.voice=v;u.lang=he?'he-IL':'en-US';u.rate=he?.95:.8*NUM.pace/100*(done==='slow'?.65:1);if(pitch)u.pitch=pitch;if(typeof done==='function')u.onend=u.onerror=done;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+// an English word plays its recording; anything else is read by the device
+const speak=(t,force,he,pitch,done,slow)=>{if(!db.sound&&!force)return;VOICE.stop();if(he||!VOICE.has(t))return device(t,he,pitch,slow?'slow':done);
+  try{speechSynthesis.cancel()}catch(e){}VOICE.play(t,NUM.pace/100*(slow?.65:1),Math.min(600,fxEnd-performance.now()),done,()=>device(t,false,0,slow?'slow':done))};
+let tapped='',tappedAt=0;const tap=w=>{const now=performance.now(),slow=ON.slow&&w===tapped&&now-tappedAt<6000;tapped=slow?'':w;tappedAt=now;speak(w,true,false,0,null,slow)}; // a second press on the same word says it slowly
 
 /* ---------- Worlds ---------- */
 let at=0,editing=false,kit=null;
@@ -110,7 +114,7 @@ const over=()=>{const n=Q.ok,m=Q.qs.length,min=Math.ceil(m*NUM.win/100),win=n>=m
 $('opts').addEventListener('input',e=>{const i=e.target,t=e.data&&e.data.length===1?e.data:'',p=i.selectionStart;if(e.isComposing||!/[א-ת/']/.test(t)||!BACK[t])return;i.value=i.value.slice(0,p-1)+BACK[t]+i.value.slice(p);i.setSelectionRange(p,p)});
 $('opts').addEventListener('submit',e=>{e.preventDefault();const i=e.target.querySelector('input'),v=norm(i.value);if(!Q||Q.wait||!v)return;const q=Q.qs[Q.i],me=Q,ok=v===q.w;Q.wait=true;i.readOnly=true;if(ok){Q.ok++;fx(523,784);i.style.background='#7bdc86'}else{fx(220,196);i.style.background='#ff9d8d';$('qt').textContent=`כותבים: ${q.w}`;speak(q.w)}
   setTimeout(()=>{if(Q!==me)return;Q.i++;Q.i<Q.qs.length?ask():over()},ok?800:2200)});
-$('qsay').onclick=()=>Q&&Q.i<Q.qs.length&&speak(Q.qs[Q.i].w,true);$('qback').onclick=()=>{Q=null;map()};
+$('qsay').onclick=()=>Q&&Q.i<Q.qs.length&&tap(Q.qs[Q.i].w);$('qback').onclick=()=>{Q=null;map()};
 
 /* ---------- Player and leaderboard windows ---------- */
 const locked=()=>online?!db.token:!db.now;
@@ -181,7 +185,7 @@ const edit=on=>{if(!boss())return;editing=on;Q=null;map()};
 $('edit').onclick=()=>edit(!editing);
 $('more').onclick=()=>{const h=document.querySelector('header'),on=h.classList.toggle('open');$('more').setAttribute('aria-expanded',on);if(!$('map').hidden)map()};
 const places=()=>{const b=$('tools').querySelector('[data-t=places]');if(b)b.hidden=!Object.keys(ow.moved()).length};
-ow=window.OPEN_WORLD({name:()=>db.now,num:()=>NUM,text:(k,o={})=>TEXT[k].replace('{שם}',TEXT['n_'+petKey()]).replace('{אות}',o.c||''),pet:petKey,hat:()=>P.hat,A,$,WORDS,WORLDS,make,esc,speak,fx,note,trace,cells,base,tone,drawn,blank,G,mix,step,calm,shuffle,has,done,seal,save,tabs,modal,close,boss,confetti,P:()=>P,live:()=>live.game,on:k=>ON[k],editing:()=>editing,edit:k=>editor(x=>x.word(k)),moved:places,quiz:()=>quiz(),active:()=>!$('map').hidden&&!editing&&$('pane').hidden});
+ow=window.OPEN_WORLD({name:()=>db.now,num:()=>NUM,text:(k,o={})=>TEXT[k].replace('{שם}',TEXT['n_'+petKey()]).replace('{אות}',o.c||''),pet:petKey,hat:()=>P.hat,A,$,WORDS,WORLDS,make,esc,speak,tap,fx,note,trace,cells,base,tone,drawn,blank,G,mix,step,calm,shuffle,has,done,seal,save,tabs,modal,close,boss,confetti,P:()=>P,live:()=>live.game,on:k=>ON[k],editing:()=>editing,edit:k=>editor(x=>x.word(k)),moved:places,quiz:()=>quiz(),active:()=>!$('map').hidden&&!editing&&$('pane').hidden});
 $('tools').innerHTML='<button data-t="places" class="go" hidden>שמירת המיקומים</button><button data-t="guide">המדריך</button><button data-t="answers">תשובות</button><button data-t="surprises">הפתעות</button><button data-t="world">עריכת העולם</button><button data-t="settings">הגדרות המשחק</button><button data-t="versions">גרסאות</button>';
 $('tools').onclick=e=>{const b=e.target.closest('button');if(b)editor(k=>k[b.dataset.t]())};
 $('exit').onclick=()=>{if(online){if(db.role&&db.role!=='player'){rpc('logout').catch(()=>{});bye()}return}people()};
@@ -191,7 +195,7 @@ const board=async all=>{let info={};if(!online&&locked())return people();let row
   else rows=Object.entries(db.players).map(([n,p])=>({name:n,points:points(clean(p)),me:n===db.now,state:p})).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name));
   const full=!online;let rank=0;
   modal(`<h2>${!online?'טבלת השיאים במכשיר הזה':info.group?'טבלת השיאים: '+esc(info.group):'טבלת השיאים הכללית'}</h2><table><tr><th>מקום</th><th>כינוי</th><th>נקודות</th>${full?'<th>מילים</th>':''}</tr>${rows.map((r,i)=>{if(!i||r.points<rows[i-1].points)rank=i+1;return`<tr class="${r.me?'me':''}"><td>${rank}</td><td>${esc(r.name)}</td><td>${+r.points}</td>${full?`<td>${Object.keys(clean(r.state).w).length} מתוך ${LIST.length}</td>`:''}</tr>`}).join('')}</table>${rows.length?'':'<p style="margin-top:10px">עוד אין כאן תלמידים.</p>'}<div class="row"><button class="go" data-a="close">סגירה</button>${info.mine?`<button data-a="${all?'mine':'all'}">${all?'הקבוצה שלי':'הטבלה הכללית'}</button>`:''}</div>`)};
-$('sound').onclick=()=>{db.sound=!db.sound;if(!db.sound)try{speechSynthesis.cancel()}catch(e){}keep();head()};
+$('sound').onclick=()=>{db.sound=!db.sound;if(!db.sound){VOICE.stop();try{speechSynthesis.cancel()}catch(e){}}keep();head()};
 $('music').onclick=()=>{db.music=!db.music;keep();head();playMusic()};
 addEventListener('pointerdown',()=>{if(db.music&&!tune)playMusic()},{once:true});
 let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{if(!$('map').hidden)map()},150)});

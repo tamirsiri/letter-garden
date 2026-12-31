@@ -2,7 +2,7 @@
 // A word can be built anywhere on the map, and it turns into its object right there. The missing ones are then dragged to
 // their shadow; any other real word stays as a surprise. Every object can be taken apart into its letters again.
 window.OPEN_WORLD=K=>{
-const {$,WORDS,WORLDS,make,esc,speak,fx,note,trace,cells,base,tone,drawn,blank,G,mix,step}=K,SC=window.SCENES,calm=K.calm,HIGH=1000;
+const {$,WORDS,WORLDS,make,esc,speak,tap,fx,note,trace,cells,base,tone,drawn,blank,G,mix,step}=K,SC=window.SCENES,calm=K.calm,HIGH=1000;
 const field=$('field'),art0=$('art'),bench=$('bench'),rack=$('rack'),fly=$('fly'),ART=.5,OBJ=.4,WIDE=4800;
 let st=null,drag=null,raf=0,auto=0,moved={};
 
@@ -134,7 +134,7 @@ const win=k=>{const h=st.hints[k]||0,[x,y]=seats()[k];if(st.redo)st.redo.delete(
   const w=WORLDS[st.at];if(w.words.every(ok1)){fx(523,659,784,1047,1319,1568);tell(msg+' כל הנוף התעורר לחיים!',6000);if(tut)tutEnd()}else{tell(msg,4500);const me=st,from=seats()[k][0];if(tut)tut.done=true;setTimeout(()=>{if(st===me&&!st.busy&&!K.editing()&&!$('map').hidden&&!st.rack.length){const go=()=>{if(st===me&&!st.busy&&!st.rack.length)focus(nextUp(from),true)};if(!tut&&K.on('ask')&&st.wins%2===0)question(k,go);else go();if(tut)tutLast()}},calm?0:1900)}K.tabs()};
 const goTo=x=>{st.goal=x;st.goalT=performance.now()+900;field.scrollTo({left:x*st.k-field.clientWidth/2,behavior:calm?'auto':'smooth'})};
 const listen=k=>{if(st.busy)return;const i=st.pick,d=decors()[i];if(d&&d[0]===k&&!ok1(k)){const[x,y]=seats()[k];return setDown(i,[X(x/1000),y])} // the chosen object, and then a press on its place
-  if(tut&&k===tut.k)tut.heard=true;speak(k,true);if(ok1(k))return tell(`${k}, ${WORDS[k].he}`,3000);focus(k)};
+  if(tut&&k===tut.k)tut.heard=true;tap(k);if(ok1(k))return tell(`${k}, ${WORDS[k].he}`,3000);focus(k)};
 const hint=()=>{if(st.busy)return;const D=decors(),todo=WORLDS[st.at].words.filter(k=>!ok1(k)),w0=D.findIndex(d=>mine(d[0]));if(!todo.length)return;
   if(w0>=0){const k=D[w0][0];st.hints[k]=(st.hints[k]||0)+1;goTo(X(seats()[k][0]/1000));field.querySelectorAll('.seat').forEach(e=>e.classList.toggle('sel',e.dataset.seat===k));return tell(`כאן המקום של ${k}. גררו אותו לכאן.`,5000)}
   if(!st.sel||ok1(st.sel)){st.sel=todo[0];goTo(X(seats()[st.sel][0]/1000));listen(st.sel);return tell('משהו חסר כאן. לחצו שוב על רמז כדי לראות את הצורה.',5000)}
@@ -164,7 +164,7 @@ const dropLetter=(t,x,y)=>{if(onBench(x,y)){const q=slot(x);return take(t.i,q<0?
   t.x=px;t.y=py;t.z=Math.min(ZONES-1,Math.floor(px/st.W*ZONES));lets()};
 field.addEventListener('pointerdown',e=>{if(!st||st.busy||e.target.closest('#bench,#tool'))return;const l=e.target.closest('.let'),d=e.target.closest('.dec'),s=e.target.closest('.seat');
   if(l){const t=st.pool[+l.dataset.l];return lift(e,{el:l,soft:true,tap:()=>take(t.i),show:()=>ghost(`<svg viewBox="-60 -60 120 120">${lsvg(t,100)}</svg>`,Math.max(56,st.L*st.k*1.4)),drop:(x,y)=>dropLetter(t,x,y)})}
-  if(d){const i=+d.dataset.dec,x=decors()[i],o=thing(x[0]);return lift(e,{el:d,soft:!mine(x[0])&&st.pick!==i,tap:()=>{st.pick=st.pick===i?-1:i;speak(x[0],true);deco();if(mine(x[0]))guide();else tell(`${x[0]}, ${o.he}`,3000)},show:()=>{$('tool').hidden=true;ghost(`<svg viewBox="0 0 400 360">${art(o)}</svg>`,400*(mine(x[0])?ART:OBJ)*st.k*1.1)},drop:(a,b)=>{const p=land(a,b);if(p)setDown(i,p);else tool()}})}
+  if(d){const i=+d.dataset.dec,x=decors()[i],o=thing(x[0]);return lift(e,{el:d,soft:!mine(x[0])&&st.pick!==i,tap:()=>{st.pick=st.pick===i?-1:i;tap(x[0]);deco();if(mine(x[0]))guide();else tell(`${x[0]}, ${o.he}`,3000)},show:()=>{$('tool').hidden=true;ghost(`<svg viewBox="0 0 400 360">${art(o)}</svg>`,400*(mine(x[0])?ART:OBJ)*st.k*1.1)},drop:(a,b)=>{const p=land(a,b);if(p)setDown(i,p);else tool()}})}
   if(s&&K.editing()){const k=s.dataset.seat;e.preventDefault();return lift(e,{el:s,tap:()=>K.edit(k),show:()=>ghost(`<svg viewBox="0 0 400 360">${art(WORDS[k])}</svg>`,400*ART*st.k),drop:(a,b)=>{const p=land(a,b);if(p){moved[k]=[clampN(Math.round(p[0]/st.W*1000),35,965),clampN(Math.round(p[1]),260,890)];st.scroll=field.scrollLeft;paint();K.moved()}}})}
   const still=e.pointerType==='mouse'||performance.now()-moving>140,tap=()=>{if(!still)return;if(s)return listen(s.dataset.seat);if(K.editing())return;const p=land(e.clientX,e.clientY);if(!p)return;if(st.pick>=0){st.pick=-1;deco();return}openAt(...p);if(!st.rack.length)tell('כאן בונים! לחצו על אותיות כדי להביא אותן לכאן.',4500)};
   lift(e,e.pointerType==='mouse'?{pan:field.scrollLeft,tap}:{tap})});
@@ -188,7 +188,7 @@ for(const[id,d]of[['goL',-1],['goR',1]]){const b=$(id);let run=0,w=0,long=false;
   m.addEventListener('pointerdown',e=>{if(!st)return;cancelAnimationFrame(glide);on=true;m.setPointerCapture(e.pointerId);to(e)});m.addEventListener('pointermove',e=>{if(on)to(e)});for(const k of['pointerup','pointercancel'])m.addEventListener(k,()=>on=false)}
 $('make').onclick=create;$('clear').onclick=()=>{if(st.rack.length)return empty();st.open=false;tray();guide()};$('apart').onclick=apart;$('away').onclick=away;$('owhint').onclick=hint;$('bag').onclick=bag;$('owchal').onclick=K.quiz;
 $('again').onclick=()=>{st.redo=new Set(WORLDS[st.at].words);st.hints={};st.shown={};st.sel=null;st.miss=0;paint();focus(nextUp(),true)};
-const act=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const l=e.target.closest('.let'),s=e.target.closest('.seat'),d=e.target.closest('.dec'),b=e.target.closest('.rt');if(!l&&!s&&!d&&!b)return;e.preventDefault();e.stopPropagation();if(l)take(+l.dataset.l);else if(s)K.editing()?K.edit(s.dataset.seat):listen(s.dataset.seat);else if(d){st.pick=+d.dataset.dec;speak(decors()[st.pick][0],true);deco();$('apart').focus()}else back(+b.dataset.r)};
+const act=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const l=e.target.closest('.let'),s=e.target.closest('.seat'),d=e.target.closest('.dec'),b=e.target.closest('.rt');if(!l&&!s&&!d&&!b)return;e.preventDefault();e.stopPropagation();if(l)take(+l.dataset.l);else if(s)K.editing()?K.edit(s.dataset.seat):listen(s.dataset.seat);else if(d){st.pick=+d.dataset.dec;tap(decors()[st.pick][0]);deco();$('apart').focus()}else back(+b.dataset.r)};
 field.addEventListener('keydown',act);
 addEventListener('keydown',e=>{if(!st||st.busy||!K.active()||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
   if(e.key==='Backspace'&&st.rack.length)return back(st.rack.length-1);if(e.key==='Enter'&&e.target.tagName!=='BUTTON'&&!e.target.closest('g'))return create();
@@ -293,13 +293,13 @@ const askWin=()=>{const h=K.on('hint'),chips=['מה לעשות עכשיו?','כ�
   <div class="chips">${chips.map(c=>`<button type="button" data-ask="${esc(c)}">${c}</button>`).join('')}${st.at===0?'<button type="button" data-show="1">הראו לי עם האצבע</button>':''}</div>
   <form data-f="ask"><label>שאלה אחרת<input name="q" maxlength="80" autocomplete="off" placeholder="איך אומרים כלב באנגלית?"></label><div class="row" style="margin-top:0"><button class="go">שאלו</button><button type="button" data-a="close">חזרה למשחק</button></div></form>`);const t=$('talk');t.scrollTop=t.scrollHeight};
 const asked=q=>{q=q.trim();if(!st||!q)return;talk.push(['me',esc(q)],['he',reply(q.replace('(רמז)',''))]);talk=talk.slice(-12);const t=$('talk');t.innerHTML=talk.map(([m,t])=>`<p class="${m}">${t}</p>`).join('');t.scrollTop=t.scrollHeight;const a=talk[talk.length-1][1],said=a.replace(/<[^>]*>/g,'');mark($('aska'),'wave',false);talkFor($('aska'),said);if(!a.includes('data-say')&&K.on('voice'))speak(said.replace(/&#\d+;/g,' '),false,true,A.VOICE[K.pet()])};
-$('box').addEventListener('click',e=>{const b=e.target.closest('[data-ask],[data-say],[data-show]');if(!b||!st)return;if(b.dataset.say)speak(b.dataset.say,true);else if(b.dataset.show)showMe();else asked(b.dataset.ask)});
+$('box').addEventListener('click',e=>{const b=e.target.closest('[data-ask],[data-say],[data-show]');if(!b||!st)return;if(b.dataset.say)tap(b.dataset.say);else if(b.dataset.show)showMe();else asked(b.dataset.ask)});
 $('box').addEventListener('submit',e=>{if(e.target.dataset.f!=='ask')return;const i=e.target.q;asked(i.value);i.value=''});
 $('help').onclick=()=>{if(!st||st.busy)return;if(tut)tutEnd();askWin()};
 
 return{
   show(at){const ws=WORLDS[at].words,sig=at+':'+ws.join();if(st&&st.after)st.after();
-    if(!st||st.sig!==sig){stop();handOff();tut=null;talk=[];after=null;chatOff();st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
+    if(!st||st.sig!==sig){WORLDS[at].words.forEach(VOICE.load);stop();handOff();tut=null;talk=[];after=null;chatOff();st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
     else{const W=st.W,L=st.L;sizeUp();if(st.W!==W){for(const t of st.pool)t.x*=st.W/W;st.bx*=st.W/W}if(Math.abs(st.L-L)>12)for(const t of st.pool)if(!t.in)[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in&&o.i<t.i))}
     st.pick=Math.min(st.pick,decors().length-1);paint();guide();this.wake()},
   wake(){if(!st||st.begun||!K.active())return;st.begun=true;const k=nextUp();if(!k)return;const first=st.at===0&&K.num().guide>0&&!taught();focus(k,!first);if(first)tutStart(k)},
