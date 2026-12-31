@@ -56,6 +56,9 @@ const clean = (s, free) => {
   // Points stay as they were earned, also for a word the owner took out later
   if (s.w && typeof s.w === 'object') for (const k of Object.keys(s.w).slice(0, 400)) { const x = s.w[k]; if (isWord(k) && Array.isArray(x)) r.w[k] = [clamp(x[0], 1, 3), (x[1] | 0) < 10 ? 40 : Math.min(x[1] | 0, 1000)]; }
   for (let i = 0; i < 6; i++) if (s.ch && s.ch[i]) r.ch[i] = clamp(s.ch[i], 1, 1000); // 1 is the older form of 30 points
+  // Open world: s = surprise words collected, d = world -> [[word, x, y]] placed as decoration. Neither gives points
+  if (Array.isArray(s.s)) { const a = [...new Set(s.s.filter(k => typeof k === 'string' && isWord(k)))].slice(0, 500); if (a.length) r.s = a; }
+  if (s.d && typeof s.d === 'object') for (let i = 0; i < 6; i++) if (Array.isArray(s.d[i])) { const a = s.d[i].filter(x => Array.isArray(x) && typeof x[0] === 'string' && isWord(x[0])).slice(-10).map(x => [x[0], clamp(x[1], 0, 1000), clamp(x[2], 0, 1000)]); if (a.length) (r.d = r.d || {})[i] = a; }
   if (Number.isInteger(s.hat) && s.hat > 0 && s.hat < 7 && (free || r.ch[s.hat - 1])) r.hat = s.hat;
   return r;
 };
@@ -66,6 +69,8 @@ const merge = (old, now, log, G, free) => { // finished words keep their points;
   for (const k in old.w) if (!r.w[k]) r.w[k] = old.w[k];
   for (const i in r.ch) r.ch[i] = N.chal;
   Object.assign(r.ch, old.ch);
+  if (old.s) r.s = [...new Set([...old.s, ...(r.s || [])])].slice(0, 500);
+  if (old.d && !(now && now.d)) r.d = old.d;
   return r;
 };
 const points = s => Object.values(s.w).reduce((a, x) => a + x[1], 0) + Object.values(s.ch).reduce((a, x) => a + (x === 1 ? 30 : x), 0);
@@ -106,6 +111,12 @@ const checkGame = g => { // returns the tidy version, or {bad: where} when somet
   const n = obj(g.num); for (const k in NUM) if (Object.hasOwn(n, k)) { if (!Number.isInteger(n[k]) || n[k] < NUM[k][1] || n[k] > NUM[k][2]) return bad(k); if (n[k] !== NUM[k][0]) (r.num = r.num || {})[k] = n[k]; }
   const N = numbers(r); if (N.floor > N.word) return bad('floor');
   const o = obj(g.on); for (const k of ON) if (o[k] === false) (r.on = r.on || {})[k] = false;
+  if (g.mode === 'open') r.mode = 'open'; // which game the pupils see; the riddles are the default
+  const ps = Object.entries(obj(g.pos)).filter(([k]) => isWord(k) && (WORDS.has(k) || Object.hasOwn(W, k))); // where a word stands in the open world, in thousandths
+  for (const [k, v] of ps) { if (!Array.isArray(v) || v.length !== 2 || !v.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)) return bad('pos'); (r.pos = r.pos || {})[k] = [...v]; }
+  const add = Object.entries(obj(obj(g.sur).add)), off = obj(g.sur).off; if (add.length > 300) return bad('sur');
+  for (const [k, v] of add) { const he = Array.isArray(v) && text1(v[1], 30), e = Array.isArray(v) && typeof v[0] === 'string' ? v[0].trim() : ''; if (!isWord(k) || !he || !e || e.length > 16 || /[\x21-\x7e\u0590-\u05ff]/.test(e)) return bad('sur'); r.sur = r.sur || {}; (r.sur.add = r.sur.add || {})[k] = [e, he]; }
+  if (Array.isArray(off)) { const a = [...new Set(off.filter(k => typeof k === 'string' && isWord(k)))].slice(0, 500); if (a.length) (r.sur = r.sur || {}).off = a; }
   const t = obj(g.text); for (const k in TEXT) if (t[k]) { const v = text1(t[k], TEXT[k]); if (v === null) return bad(k); if (v) (r.text = r.text || {})[k] = v; }
   return r;
 };

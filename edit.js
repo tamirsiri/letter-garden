@@ -86,11 +86,11 @@ const NUMS=[['word','נקודות למילה',10,500],['slip','כמה יורד �
 const ONS={hear:'כפתור "שמעו באנגלית"',hint:'כפתור הרמזים',key:'הצצה לציור דרך חור המנעול',memory:'שלב הכתיבה מהזיכרון',board:'טבלת השיאים לתלמידים'};
 const TEXTS=[['title','שם המשחק',30],['news','הודעה לכל התלמידים, מעל המפה',200],['hello','כותרת מסך הכניסה',60],['build','ההוראה בשלב הבנייה',120],['look','ההוראה לפני שהמילה נעלמת',120],['write','ההוראה בכתיבה מהזיכרון',120]];
 const settings=()=>{const {NUM,ON,TEXT}=K.now();
-  show(`<h2>הגדרות המשחק</h2><form data-f="ed" class="ed"><h3>טקסטים</h3>${TEXTS.map(([k,t,m])=>`<label>${t}<input name="t_${k}" maxlength="${m}" value="${esc(TEXT[k])}" ${TEXT0[k]?`placeholder="${esc(TEXT0[k])}"`:''}></label>`).join('')}
+  show(`<h2>הגדרות המשחק</h2><form data-f="ed" class="ed"><label>איזה משחק התלמידים רואים<select name="mode">${opts({riddle:'חידות',open:'העולם הפתוח'},K.now().live.game.mode==='open'?'open':'riddle')}</select></label><h3>טקסטים</h3>${TEXTS.map(([k,t,m])=>`<label>${t}<input name="t_${k}" maxlength="${m}" value="${esc(TEXT[k])}" ${TEXT0[k]?`placeholder="${esc(TEXT0[k])}"`:''}></label>`).join('')}
   <h3>ניקוד וכללים</h3><div class="two">${NUMS.map(([k,t,a,b])=>`<label>${t}<input type="number" inputmode="numeric" name="n_${k}" min="${a}" max="${b}" step="1" required value="${NUM[k]}"></label>`).join('')}<label>אותיות מיותרות<select name="n_extra">${opts({'-1':'לפי העולם',0:'בלי',1:1,2:2,3:3,4:4,5:5,6:6},NUM.extra)}</select></label></div><small>הניקוד החדש חל על מילים שייפתרו מעכשיו. נקודות שכבר נצברו לא משתנות.</small>
   <h3>מה פעיל במשחק</h3>${Object.entries(ONS).map(([k,t])=>`<label class="ck"><input type="checkbox" name="o_${k}" ${ON[k]?'checked':''}>${t}</label>`).join('')}
   <p id="ederr" role="alert"></p><div class="row"><button class="go">שמירה לכולם</button><button type="button" data-a="close">ביטול</button></div></form>`,
-  {save(f){const g=game();g.num={};g.on={};g.text={};for(const k in NUM0){const v=Number(f['n_'+k].value);if(v!==NUM0[k])g.num[k]=v}for(const k in ON0)if(!f['o_'+k].checked)g.on[k]=false;for(const k in TEXT0){const v=f['t_'+k].value.trim();if(v&&v!==TEXT0[k])g.text[k]=v}
+  {save(f){const g=game();if(f.mode.value==='open')g.mode='open';else delete g.mode;g.num={};g.on={};g.text={};for(const k in NUM0){const v=Number(f['n_'+k].value);if(v!==NUM0[k])g.num[k]=v}for(const k in ON0)if(!f['o_'+k].checked)g.on[k]=false;for(const k in TEXT0){const v=f['t_'+k].value.trim();if(v&&v!==TEXT0[k])g.text[k]=v}
     if(+f.n_floor.value>+f.n_word.value)return fail(WHERE.floor+'.');publish(g,'הגדרות המשחק')}})};
 
 /* Every save keeps the version before it */
@@ -99,5 +99,15 @@ const versions=async()=>{show('<h2>גרסאות</h2><p>טוען…</p><div class
   const day=t=>t?new Date(t).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   show(`<h2>גרסאות</h2><p>כל שמירה נשמרת כאן, ואפשר לחזור לכל אחת. הנקודות של התלמידים לא משתנות.</p><p id="ederr" role="alert"></p><div class="list">${r.rows.map((x,i)=>`<div><span>${x.rev?`${esc(x.label)}<br><small>גרסה ${x.rev}, ${day(x.at)}</small>`:'המשחק המקורי'}</span>${i?`<button data-e="to" data-v="${x.rev}">חזרה לגרסה</button>`:'<strong>עכשיו</strong>'}</div>`).join('')}</div><div class="row"><button class="go" data-a="close">סגירה</button></div>`,
   {click(e,b){const v=+b.dataset.v;sure(v?`לחזור לגרסה ${v}?`:'לחזור למשחק המקורי?','המשחק ישתנה אצל כולם. גם הגרסה הנוכחית נשמרת, כך שאפשר לחזור אליה.','חזרה',()=>send('game_back',{to:v},versions),versions)}})};
-return{word,world,settings,versions};
+/* The open world: where words stand, and the surprise words */
+const places=()=>{const m=K.ow.moved(),g=game();g.pos={...(g.pos||{}),...m};K.modal('<h2>שומר את המיקומים</h2><p id="ederr" role="alert"></p><div class="row"><button data-a="close">סגירה</button></div>');return publish(g,'מיקומים בנוף: '+Object.keys(m).join(', ').slice(0,50),()=>{K.ow.settled();K.close();$('edit').click();$('edit').click()})};
+const surprises=()=>{const s=game().sur||{},add={...(s.add||{})},off=new Set(s.off||[]),all=()=>({...K.ow.dict,...add});let q='';
+  const rows=()=>{const l=Object.entries(all()).filter(([w,[,h]])=>!q||w.includes(q)||h.includes(q)).sort((a,b)=>(b[0]in add)-(a[0]in add)||a[0].localeCompare(b[0]));$('sl').innerHTML=l.slice(0,60).map(([w,[e,h]])=>`<div><span>${esc(e)} <bdi>${esc(w)}</bdi>, ${esc(h)}</span><button type="button" data-e="flip" data-k="${esc(w)}">${has(add,w)&&!has(K.ow.dict,w)?'מחיקה':off.has(w)?'החזרה':'הסרה'}</button></div>`).join('')+(l.length>60?`<p><small>מוצגות 60 מתוך ${l.length}. חפשו כדי לראות עוד.</small></p>`:'')};
+  show(`<h2>מילות ההפתעה</h2><p>מילים שהופכות לחפץ גם אם הן לא חסרות בנוף.</p><form data-f="ed" class="ed"><div class="two"><label>מילה באנגלית<input name="w" maxlength="12" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>אימוג׳י<input name="em" maxlength="16" autocomplete="off"></label></div><label>בעברית<input name="h" maxlength="30"></label><div class="row" style="margin:0"><button type="button" data-e="plus">הוספה לרשימה</button></div>
+  <label>חיפוש<input name="q" autocomplete="off"></label><div id="sl" class="list"></div><p id="ederr" role="alert"></p><div class="row"><button class="go">שמירה לכולם</button><button type="button" data-a="close">ביטול</button></div></form>`,
+  {input(e){if(e.target.name==='q'){q=e.target.value.trim().toLowerCase();rows()}},
+   click(e,b){const f=box.querySelector('form');if(e==='flip'){const w=b.dataset.k;if(has(add,w)&&!has(K.ow.dict,w))delete add[w];else if(off.has(w))off.delete(w);else off.add(w);rows()}
+    if(e==='plus'){const w=f.w.value.trim().toLowerCase(),m=f.em.value.trim(),h=f.h.value.trim();if(!K.isWord(w))return fail('המילה צריכה להיות באנגלית, 2 עד 12 אותיות.');if(has(WORDS,w))return fail('המילה הזאת כבר חלק מהמשחק.');if(!m||!h)return fail('צריך גם אימוג׳י וגם תרגום לעברית.');add[w]=[m,h];off.delete(w);f.w.value=f.em.value=f.h.value='';fail('');rows()}},
+   save(){const g=game();g.sur={add,off:[...off]};publish(g,'מילות ההפתעה')}});rows()};
+return{word,world,settings,versions,places,surprises};
 };

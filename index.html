@@ -39,8 +39,8 @@ header button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 </style>
 <header>
   <h1 id="name">גן האותיות</h1><span id="score"></span>
-  <button id="who"></button><button id="board">טבלת שיאים</button><button id="staff" hidden>ניהול</button><button id="edit" aria-pressed="false" hidden>עריכה</button><button id="exit" hidden>התנתקות</button>
-  <button id="music" aria-pressed="false">מוזיקה</button><button id="sound" aria-pressed="true">צליל</button>
+  <button id="who"></button><button id="board">טבלת שיאים</button><button id="staff" hidden>ניהול</button><button id="edit" aria-pressed="false" hidden>עריכה</button><button id="mode" hidden></button><button id="exit" hidden>התנתקות</button>
+  <button id="music" aria-pressed="false">מוזיקה</button><button id="sound" aria-pressed="true">צליל</button><button id="more" aria-expanded="false">תפריט</button>
 </header>
 
 <style>
@@ -62,10 +62,41 @@ header button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 .nev{flex:none;width:64px;height:72px}
 @media(max-width:620px){#tabs{padding:8px 10px}#dock{padding:8px 10px;font-size:15px}.nev{width:48px;height:54px}#dock:has(#tools:not([hidden])){flex-wrap:wrap}#dock:has(#tools:not([hidden])) .nev{display:none}#dock #tools:not([hidden])~#chal{display:none}#dock:has(#tools:not([hidden])) p{flex:1 0 100%}#tools{width:100%;flex-wrap:nowrap}#tools button{flex:1 1 auto;padding:8px;font-size:15px}}
 </style>
+<style>
+/* The open world */
+#fieldbox,#tray,#more{display:none}
+.ow #world,.ow #dock{display:none}.ow #fieldbox{display:block;flex:1;min-height:0;position:relative;background:#a9dcfb}.ow #tray{display:flex}.ow.editing #tray{display:none}.ow.editing #dock{display:flex}
+#field{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;direction:ltr;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain;cursor:grab;user-select:none;-webkit-user-select:none}#field::-webkit-scrollbar{display:none}#land{display:block;direction:ltr}
+.seat{cursor:pointer;outline:none}.seat .halo{fill:#fff;opacity:0;transition:opacity .15s}.seat:not(.full):hover .halo,.seat:focus-visible .halo{opacity:.3}.seat.sel .halo{opacity:.42;stroke:#ffc928;stroke-width:9;stroke-opacity:1}.editing .seat{touch-action:none;cursor:grab}
+.seat .horn{animation:horn 2.2s ease-in-out infinite}.seat.sel .horn circle{fill:#ffc928}@keyframes horn{50%{translate:0 -9px}}
+.tag2 rect{fill:var(--paper)}.tag2 text{font:700 36px Fredoka,Arial,sans-serif;fill:var(--ink);text-anchor:middle}
+.let{cursor:grab;outline:none;touch-action:none}.let:focus-visible circle{stroke:var(--coral);stroke-width:7}.let:hover .bob{scale:1.12}.bob{animation:bob 3.4s ease-in-out infinite;transition:scale .15s}@keyframes bob{50%{translate:0 -11px}}
+.dec{cursor:grab;outline:none;touch-action:none}.dec:focus-visible rect{stroke:var(--coral);stroke-width:12}.lifted{opacity:.25}
+.spin{animation:spin 40s linear infinite;transform-box:fill-box;transform-origin:center}.float{animation:float 9s ease-in-out infinite alternate}@keyframes float{from{translate:-26px 0}to{translate:30px -8px}}
+.fly{animation:flyby 14s ease-in-out infinite alternate}@keyframes flyby{to{translate:240px -40px}}.wave{animation:float 4s ease-in-out infinite alternate}.snow{animation:snow 5s linear infinite}@keyframes snow{from{translate:0 -60px;opacity:0}20%,80%{opacity:1}to{translate:24px 110px;opacity:0}}
+.leaf{animation:leaf 6s linear infinite}@keyframes leaf{from{translate:0 -40px;opacity:0}20%,85%{opacity:1}to{translate:-60px 300px;opacity:0}}.flick{animation:horn .7s ease-in-out infinite}
+#land:not(.alive) .seat.full>g{animation:none}
+#bubble{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:min(620px,calc(100% - 100px));display:flex;align-items:center;gap:8px;background:var(--paper);border-radius:18px;padding:4px 14px 4px 10px;font-weight:600;line-height:1.2;box-shadow:0 3px 0 #17324d30;pointer-events:none}#bubble .nev{width:34px;height:40px}#bubble.pop{animation:pop .3s}@keyframes pop{from{scale:.9;opacity:.4}}
+.go2{position:absolute;top:50%;margin-top:-26px;width:44px;height:52px;padding:0;font-size:34px;line-height:1;opacity:.9}#goL{left:6px}#goR{right:6px}
+#held{position:fixed;z-index:3;cursor:grab;touch-action:none;background:#fffdf4e8;border-radius:22px;box-shadow:0 0 0 5px #ffc928,0 6px 16px #17324d60;animation:heldin .35s}#held svg{width:100%;height:100%;display:block;pointer-events:none}@keyframes heldin{from{scale:.5;opacity:0}}
+#ghost{position:fixed;left:0;top:0;z-index:7;pointer-events:none;filter:drop-shadow(0 8px 6px #17324d60)}#ghost svg{width:100%;height:100%;display:block;overflow:visible}#fly{position:fixed;inset:0;width:100%;height:100%;z-index:6}
+#tray{align-items:center;gap:8px 14px;padding:8px 14px;background:var(--ink);flex-wrap:wrap}
+#rack{flex:1 1 320px;display:flex;align-items:center;justify-content:center;gap:4px;min-height:58px;background:#24476a;border-radius:16px;padding:4px 8px;border:3px dashed #ffffff50}#rack.gone .rt{visibility:hidden}#rack span{color:#dbe9f5;font-size:16px;direction:rtl;text-align:center}
+.rt{flex:0 1 50px;height:50px;min-height:0;padding:0;border-radius:12px;box-shadow:none;touch-action:none;background:#fffdf4}.rt svg{width:100%;height:100%;display:block;pointer-events:none}.gap{flex:0 1 50px;height:50px;border-radius:12px;border:3px dashed #ffe08a90}
+#tbtns{display:flex;gap:8px;flex-wrap:nowrap}#tbtns button{box-shadow:none}#make{font-size:20px;padding:8px 22px}#bagn{background:var(--sun);border-radius:9px;padding:0 7px}
+.bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}.bag button{display:grid;justify-items:center;padding:6px;box-shadow:none;background:#e8f4ea}.bag svg{width:84px;height:76px}.bag small{font-size:14px!important}
+@media(max-width:620px),(max-height:520px){.isow #more{display:block}.isow header:not(.open) button:not(#more){display:none}.isow header{padding:5px 10px}.isow #tabs{padding:5px 8px}.isow #tabs button{padding:3px 10px;min-height:40px;font-size:15px}.isow #tabs small{font-size:12px}
+ #tray{padding:6px 8px;gap:6px}#rack{min-height:50px;flex-basis:100%}.rt,.gap{height:42px;flex-basis:42px}#rack span{font-size:14px}#tbtns{flex:1;justify-content:center;gap:6px}#tbtns button{padding:6px 10px;font-size:15px;white-space:nowrap}#make{font-size:17px!important;flex:1}#bubble{font-size:14px;padding:3px 10px;max-width:calc(100% - 24px);width:max-content}#bubble .nev{width:24px;height:28px}.go2{width:36px;height:46px}}
+@media(max-height:520px){#rack{flex-basis:200px}#tbtns{flex:0 1 auto}}
+#qw{display:grid;gap:12px;justify-items:center;grid-column:1/-1;direction:rtl}#qw svg{width:min(300px,70vw);height:min(30vh,240px)}#qw form{display:flex;gap:10px;width:min(520px,100%)}#opts #qw button{min-height:44px;font-size:18px;padding:8px 16px;flex:none}
+</style>
 <main id="map">
   <nav id="tabs" aria-label="עולמות"></nav>
   <p id="news" hidden></p>
   <svg id="world" role="group"></svg>
+  <div id="fieldbox"><div id="field"></div><button id="goL" class="go2" aria-label="שמאלה בנוף">‹</button><button id="goR" class="go2" aria-label="ימינה בנוף">›</button>
+    <div id="bubble" role="status" hidden><svg class="nev" viewBox="0 0 160 180" aria-hidden="true"></svg><span id="btext"></span></div><div id="held" tabindex="0" role="button" hidden></div></div>
+  <div id="tray"><div id="rack" dir="ltr"></div><div id="tbtns"><button id="make" class="go">צרו!</button><button id="owchal" class="go" hidden>לאתגר!</button><button id="again" hidden>לשחק שוב</button><button id="clear">ניקוי</button><button id="owhint">רמז</button><button id="bag">האוסף <b id="bagn">0</b></button></div></div>
   <div id="dock"><svg class="nev" viewBox="0 0 160 180" aria-hidden="true"></svg><p id="tip"></p><span id="tools" hidden></span><button id="chal" class="go">אתגר העולם</button></div>
 </main>
 
@@ -128,7 +159,8 @@ header button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 .hats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.hats button{padding:4px;font-size:14px;line-height:1.15}.hats svg{width:100%;height:76px;display:block}.hats [aria-pressed=true]{background:var(--sun)}
 </style>
 <main id="quiz" hidden><div><p id="qn"></p><h2 id="qt" aria-live="polite"></h2><div id="opts"></div><div class="row"><button id="qsay">השמעה</button><button id="qback">יציאה מהאתגר</button></div></div></main>
+<svg id="fly" hidden aria-hidden="true"></svg><div id="ghost" hidden></div>
 <div id="pane" hidden><section id="box" role="dialog" aria-modal="true" aria-labelledby="boxh"></section></div>
 
-<script src="config.js"></script><script src="glyphs.js"></script><script src="words.js"></script><script src="game.js"></script>
+<script src="config.js"></script><script src="glyphs.js"></script><script src="words.js"></script><script src="scenes.js"></script><script src="surprise.js"></script><script src="open.js"></script><script src="game.js"></script>
 </body></html>
