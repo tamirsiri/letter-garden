@@ -194,7 +194,7 @@ addEventListener('keydown',e=>{if(!st||st.busy||!K.active()||e.ctrlKey||e.metaKe
   if(e.key==='Backspace'&&st.rack.length)return back(st.rack.length-1);if(e.key==='Enter'&&e.target.tagName!=='BUTTON'&&!e.target.closest('g'))return create();
   if(e.key==='ArrowLeft')return go(-1);if(e.key==='ArrowRight')return go(1);const c=/^Key[A-Z]$/.test(e.code)?e.code[3].toLowerCase():'',t=c&&nearest(c);if(t)take(t.i)});
 
-/* ---------- The guide: a finger that goes to the next thing to do, and a little fox who explains it ---------- */
+/* ---------- The guide: a finger that goes to the next thing to do, and a dog called Max who explains it. Only the first world has it; later he answers questions ---------- */
 const TUT='letter-garden-guide';let tut=null,help=null,idle=performance.now(),hx=0,hy=0,hrun=0,fx1=-999,fy1=0,fw=0;
 const taughtList=()=>{try{return JSON.parse(localStorage.getItem(TUT))||[]}catch(e){return[]}};
 const taught=()=>taughtList().includes(K.name());
@@ -204,13 +204,13 @@ const tutEnd=()=>{tut=null;try{localStorage.setItem(TUT,JSON.stringify([...new S
 const inView=x=>{const v=view();return x>v.l+st.R*.5&&x<v.r-st.R*.5};
 const step1=()=>{ // {at: selector, to: selector for a drag, text}
   if(st.busy)return null;const k=tut?tut.k:st.sel,D=decors(),i=D.findIndex(d=>mine(d[0]));
-  if(tut&&tut.last)return{at:`[data-seat="${st.sel}"] .horn`,text:'כל הכבוד, ככה יוצרים! עכשיו תורכם. הקשיבו ובנו לבד, ואם תיתקעו אני כאן.'};
+  if(tut&&tut.last)return{at:`[data-seat="${st.sel}"] .horn`,text:'כל הכבוד, ככה יוצרים! עכשיו תורכם. הקשיבו ובנו לבד. יש שאלה? לחצו על הכפתור שלי למטה.'};
   if(tut&&tut.done)return null;
   if(i>=0)return{at:`[data-dec="${i}"] rect`,to:`[data-seat="${D[i][0]}"] .halo`,x:X(D[i][1]/1000),text:tut?'קסם! המילה הפכה לחפץ. עכשיו גררו אותו אל העיגול הזוהר.':'גררו את החפץ אל המקום הריק שלו.'};
   if(!k||ok1(k))return K.P().ch[st.at]||$('owchal').hidden?null:{at:'#owchal',text:'הכול במקום! לחצו כאן לאתגר.'};
   const horn1={at:`[data-seat="${k}"] .horn`,x:X(seats()[k][0]/1000)},w=st.rack.map(i=>st.pool[i].c).join('');
   if(!tut){if(!st.rack.length)return{...horn1,text:'לחצו על הרמקול ושמעו מה חסר כאן.'};return w.length>=k.length?{at:'#make',text:'מוכנים? לחצו "צרו!"'}:{at:K.on('hint')?'#owhint':'#bench',text:K.on('hint')?'נתקעתם? לחצו על רמז.':'המשיכו לאסוף אותיות.'}}
-  if(!tut.heard)return{...horn1,text:'שלום, אני שושו השועל! משהו חסר כאן. לחצו על הרמקול ותשמעו מה.'};
+  if(!tut.heard)return{...horn1,text:'הב הב! אני מקס, ואני אדריך אתכם. משהו חסר כאן. לחצו על הרמקול ותשמעו מה.'};
   let n=0;while(n<w.length&&w[n]===k[n])n++;
   if(n<w.length)return{at:`[data-r="${n}"]`,text:'האות הזאת לא מתאימה כאן. לחצו עליה כדי להחזיר אותה.'};
   if(n===k.length)return{at:'#make',text:'המילה מוכנה! לחצו "צרו!" וראו מה קורה.'};
@@ -232,16 +232,59 @@ const handGo=()=>{if(hrun)return;const f0=field.getBoundingClientRect();hx=f0.le
   hrun=requestAnimationFrame(run)};
 const busyNow=()=>{idle=performance.now();if(help&&!tut)handOff()};
 for(const k of['pointerdown','keydown','wheel'])addEventListener(k,busyNow,{capture:true,passive:true});
-setInterval(()=>{if(!st||tut||help||st.busy||drag||!K.active()||document.hidden||performance.now()-idle<11000)return;const s=step1();if(!s)return;if(s.x!==undefined&&!inView(s.x))goTo(s.x);help=true;handGo()},1000); // nobody stays stuck: after a while the finger shows what to do
+setInterval(()=>{if(!st||st.at||tut||help||st.busy||drag||!K.active()||document.hidden||performance.now()-idle<11000)return;const s=step1();if(!s)return;if(s.x!==undefined&&!inView(s.x))goTo(s.x);help=true;handGo()},1000); // nobody stays stuck: after a while the finger shows what to do
 $('foxskip').onclick=()=>{if(tut)tutEnd()};
-$('help').onclick=()=>{if(!st||st.busy)return;const k=nextUp();if(!k)return tell('הכול כבר במקום! אפשר לשחק שוב או לעבור עולם.',4000);if(st.rack.length)empty();focus(k);tutStart(k)};
+const showMe=()=>{K.close();const k=nextUp();if(!k)return tell('הכול כבר במקום! אפשר לשחק שוב או לעבור עולם.',4000);if(st.rack.length)empty();focus(k);tutStart(k)};
+
+/* ---------- Asking Max: ready answers about the game, and a small dictionary. Nothing that is typed leaves the device ---------- */
+const plainHe=s=>String(s).replace(/[\u0591-\u05C7]/g,'').replace(/[^א-תa-zA-Z0-9 ]/g,' ').replace(/ +/g,' ').trim().toLowerCase();
+const inHebrew=q=>{ // Hebrew -> an English word of the game
+  const all=[...Object.keys(WORDS).map(k=>[k,[...(WORDS[k].ok||[]),...WORDS[k].he.split(',')]]),...Object.entries(list()).map(([w,[,h]])=>[w,h.split(',')])];
+  for(const t of[q,q.replace(/^(ה|ל)/,''),'ל'+q])if(t)for(const[w,hs]of all)if(hs.some(h=>plainHe(h)===t))return w;return''};
+const say1=w=>`<button type="button" data-say="${w}">${w} 🔊</button>`;
+const missing=w=>WORLDS.some(x=>x.words.includes(w)&&!K.done(w));
+const reply=raw=>{const q=plainHe(raw),k=st.sel&&!ok1(st.sel)?st.sel:nextUp(),N=K.num(),hintOn=K.on('hint'),has1=(...a)=>a.some(x=>q.includes(x)),pay=()=>{if(!decors().some(d=>d[0]===k))st.hints[k]=(st.hints[k]||0)+1};
+  if(!q)return'כתבו לי שאלה, או בחרו אחת מהשאלות למטה.';
+  if(has1('מתחילה','אות ראשונה'))return!k?'כל המילים כבר במקום!':!hintOn?'הרמזים סגורים עכשיו. הקשיבו שוב לרמקול!':(pay(),`המילה מתחילה באות <bdi>${k[0]}</bdi>. זה נחשב רמז.`);
+  if(has1('כמה אותיות'))return k?`במילה הזאת יש ${k.length} אותיות. ראו את המשבצות במקום הבנייה.`:'כל המילים כבר במקום!';
+  if(has1('פירוש','מה המילה','מה חסר','בעברית')&&!/[a-z]{2}/.test(q))return!k?'כל המילים כבר במקום!':!hintOn?'הרמזים סגורים עכשיו. הקשיבו שוב לרמקול!':(pay(),`המילה שחסרה פירושה בעברית: ${esc(WORDS[k].he)}. זה נחשב רמז.`);
+  const m=q.match(/^(?:איך (?:אומרים|כותבים|מאייתים|קוראים ל)|מה זה|מה זאת|תרגם|תרגמי|תרגום של) ?(?:את )?(.+?)(?: באנגלית| בעברית)?$/),es=q.match(/[a-z]{2,12}/g)||[],e=es.filter(w=>thing(w)).pop()||es.pop();
+  if(e){const o=thing(e);return o?`<bdi>${e}</bdi> זה ${esc(o.he)}. ${say1(e)}`:plain.has(e)?`<bdi>${e}</bdi> היא מילה אמיתית באנגלית, אבל אין לי ציור או תרגום שלה. ${say1(e)}`:`את <bdi>${e}</bdi> אני לא מכיר. בדקו את האיות, או שאלו את המורה.`}
+  const word=h=>{const w=inHebrew(h);if(!w)return'';if(missing(w)){speak(w,true);return`זאת אחת המילים שצריך ליצור במשחק, אז לא אגלה איך כותבים אותה. הקשיבו! <button type="button" data-say="${w}">שמעו שוב 🔊</button>`}speak(w,true);return`${esc(h)} באנגלית: ${say1(w)}`};
+  if(m){const a=word(m[1]);if(a)return a}
+  if(has1('כוכב'))return`כל מילה נותנת עד 3 כוכבים. רמז מוריד כוכב אחד, וגם כמה טעויות. ${N.need?`${N.need} כוכבים פותחים את העולם הבא.`:'כל העולמות פתוחים.'}`;
+  if(has1('נקוד','ניקוד'))return`כל מילה שמגיעה למקום שלה נותנת עד ${N.word} נקודות, ואתגר עולם נותן ${N.chal}. נקודות שצברתם לא יורדות.`;
+  if(has1('פרק','פירוק','למחוק','להעיף'))return'לחצו על החפץ, ואז על "פירוק". האותיות יחזרו למקום הבנייה, ואפשר לשנות אותן.';
+  if(has1('רמז'))return'הרמז הראשון מראה את הצורה של מה שחסר. הבאים נותנים אות. רמזים מורידים כוכב אחד, לא יותר.';
+  if(has1('אוסף','הפתע'))return'כל מילה אמיתית שתמציאו הופכת לחפץ ונשמרת ב"האוסף". נסו שמות של חיות או מאכלים!';
+  if(has1('נעול','עולם הבא','עולמות'))return N.need?`צוברים ${N.need} כוכבים בעולם אחד, והעולם הבא נפתח.`:'כל העולמות פתוחים. בחרו אחד למעלה!';
+  if(has1('אתגר','פרס','כובע'))return'כשכל החפצים במקום נפתח האתגר. מי שמצליח מקבל פרס לנבט ונקודות.';
+  if(has1('לא שומע','אין קול','אין צליל','קול','צליל'))return'בדקו שהמכשיר לא על שקט ושהכפתור "צליל" דלוק. לחיצה על הרמקול משמיעה את המילה שוב.';
+  if(has1('לגלול','לזוז','גלילה','להזיז'))return'מחליקים על הנוף ימינה ושמאלה, או גוררים את הפס למטה. כדי לגרור אות, מחזיקים אותה רגע.';
+  if(has1('השם שלי','לשנות שם','שינוי שם'))return'לחצו על השם שלכם למעלה (בטלפון הוא בתוך "תפריט"), ואז על "עריכת השם".';
+  if(has1('מי אתה','איך קוראים לך','שמך','מקס'))return'אני מקס, כלב מטיילים! אני עוזר כאן במשחק ומכיר מאות מילים באנגלית.';
+  if(has1('תודה'))return'בכיף! הב הב!';
+  if(has1('שלום','היי','מה נשמע'))return'הב הב, שלום! במה לעזור?';
+  if(has1('מה עושים','מה לעשות','איך משחקים','לא מבין','לא הבנתי','עזרה','עכשיו','נתקע'))return nextStep(k);
+  const b=word(q);return b||'על זה אני עוד לא יודע לענות. נסו לשאול "איך אומרים כלב באנגלית?" או שאלה על המשחק. בשאלות אחרות המורה תעזור!'};
+const nextStep=k=>{const w=decors().find(d=>mine(d[0]));return w?`יצרתם <bdi>${w[0]}</bdi>. עכשיו גררו אותו אל המקום הריק הזוהר.`:!k?'הכול במקום! לחצו על "לאתגר!"':st.rack.length>=k.length?'יש מספיק אותיות. לחצו "צרו!"':st.rack.length?`אספתם ${st.rack.length} אותיות מתוך ${k.length}. המשיכו לפי מה ששמעתם.`:'לחצו על הרמקול כדי לשמוע מה חסר, אספו את האותיות לפי הסדר, ולחצו "צרו!"'};
+let talk=[];
+const askWin=()=>{const h=K.on('hint'),chips=['מה לעשות עכשיו?','כמה אותיות יש?',...(h?['באיזו אות המילה מתחילה? (רמז)','מה הפירוש בעברית? (רמז)']:[]),'איך מפרקים חפץ?','איך מקבלים כוכבים?'];
+  K.modal(`<div style="display:flex;gap:12px;align-items:center"><svg viewBox="0 0 120 120" style="width:84px;height:84px;flex:none" aria-hidden="true"><use href="#dog"/></svg><div><h2 style="margin:0">מקס כאן!</h2><p>שאלו אותי על המשחק, או איך אומרים מילה באנגלית.</p></div></div>
+  <div class="talk" id="talk" aria-live="polite">${talk.map(([m,t])=>`<p class="${m}">${t}</p>`).join('')}</div>
+  <div class="chips">${chips.map(c=>`<button type="button" data-ask="${esc(c)}">${c}</button>`).join('')}${st.at===0?'<button type="button" data-show="1">הראו לי עם האצבע</button>':''}</div>
+  <form data-f="ask"><label>שאלה אחרת<input name="q" maxlength="80" autocomplete="off" placeholder="איך אומרים כלב באנגלית?"></label><div class="row" style="margin-top:0"><button class="go">שאלו</button><button type="button" data-a="close">חזרה למשחק</button></div></form>`);const t=$('talk');t.scrollTop=t.scrollHeight};
+const asked=q=>{q=q.trim();if(!st||!q)return;talk.push(['me',esc(q)],['he',reply(q.replace('(רמז)',''))]);talk=talk.slice(-12);const t=$('talk');t.innerHTML=talk.map(([m,t])=>`<p class="${m}">${t}</p>`).join('');t.scrollTop=t.scrollHeight};
+$('box').addEventListener('click',e=>{const b=e.target.closest('[data-ask],[data-say],[data-show]');if(!b||!st)return;if(b.dataset.say)speak(b.dataset.say,true);else if(b.dataset.show)showMe();else asked(b.dataset.ask)});
+$('box').addEventListener('submit',e=>{if(e.target.dataset.f!=='ask')return;const i=e.target.q;asked(i.value);i.value=''});
+$('help').onclick=()=>{if(!st||st.busy)return;if(tut)tutEnd();askWin()};
 
 return{
   show(at){const ws=WORLDS[at].words,sig=at+':'+ws.join();if(st&&st.after)st.after();
-    if(!st||st.sig!==sig){stop();handOff();if(tut)tut=null;st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
+    if(!st||st.sig!==sig){stop();handOff();tut=null;talk=[];st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
     else{const W=st.W,L=st.L;sizeUp();if(st.W!==W){for(const t of st.pool)t.x*=st.W/W;st.bx*=st.W/W}if(Math.abs(st.L-L)>12)for(const t of st.pool)if(!t.in)[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in&&o.i<t.i))}
     st.pick=Math.min(st.pick,decors().length-1);paint();guide();this.wake()},
-  wake(){if(!st||st.begun||!K.active())return;st.begun=true;const k=nextUp();if(!k)return;const first=!taught();focus(k,!first);if(first)tutStart(k)},
+  wake(){if(!st||st.begun||!K.active())return;st.begun=true;const k=nextUp();if(!k)return;const first=st.at===0&&!taught();focus(k,!first);if(first)tutStart(k)},
   hide(){if(st&&st.after)st.after();stop();handOff();clearTimeout(bub);$('ghost').hidden=true;drag=null},
   gift(g){if(g>0)tell(`הפתעה! עוד ${g===1?'נקודה אחת':g+' נקודות'} על המהירות.`,4000)},
   moved:()=>moved,settled(){moved={}},dict,list,thing};

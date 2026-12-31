@@ -144,7 +144,7 @@ const people=(msg,reg)=>{const m=msg?`<p>${esc(msg)}</p>`:'';
 const enter=(n,state)=>{db.now=n;P=clean(state);at=0;while(at<5&&earnedIt(at+1))at++;keep();close();Q=null;map()};
 $('box').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.dataset.f,n=(f.n?f.n.value:'').trim().replace(/\s+/g,' ');
   if(k==='local'){if(!goodName(n))return err('name');if(Object.keys(db.players).some(x=>x.toLowerCase()===n.toLowerCase()))return err('taken');return enter(n,null)}
-  if(k==='ed')return; // the owner's editor handles its own forms
+  if(k==='ed'||k==='ask')return; // the owner's editor handles its own forms
   const act=k,b=[...f.querySelectorAll('button')];b.forEach(x=>x.disabled=true);
   const went=r=>{db.players={};db.token=r.token;db.role=r.role;db.adj=r.adj|0;db.epoch=r.epoch|0;db.log={};db.until=0;enter(r.name,r.state)};
   try{
@@ -182,7 +182,7 @@ const edit=on=>{if(!boss())return;editing=on;Q=null;map()};
 $('edit').onclick=()=>edit(!editing);
 $('more').onclick=()=>{const h=document.querySelector('header'),on=h.classList.toggle('open');$('more').setAttribute('aria-expanded',on);if(!$('map').hidden)map()};
 const places=()=>{const b=$('tools').querySelector('[data-t=places]');if(b)b.hidden=!Object.keys(ow.moved()).length};
-ow=window.OPEN_WORLD({name:()=>db.now,$,WORDS,WORLDS,make,esc,speak,fx,note,trace,cells,base,tone,drawn,blank,G,mix,step,calm,shuffle,has,done,seal,save,tabs,modal,close,boss,confetti,P:()=>P,live:()=>live.game,on:k=>ON[k],editing:()=>editing,edit:k=>editor(x=>x.word(k)),moved:places,quiz:()=>quiz(),active:()=>!$('map').hidden&&!editing&&$('pane').hidden});
+ow=window.OPEN_WORLD({name:()=>db.now,num:()=>NUM,$,WORDS,WORLDS,make,esc,speak,fx,note,trace,cells,base,tone,drawn,blank,G,mix,step,calm,shuffle,has,done,seal,save,tabs,modal,close,boss,confetti,P:()=>P,live:()=>live.game,on:k=>ON[k],editing:()=>editing,edit:k=>editor(x=>x.word(k)),moved:places,quiz:()=>quiz(),active:()=>!$('map').hidden&&!editing&&$('pane').hidden});
 $('tools').innerHTML='<button data-t="places" class="go" hidden>שמירת המיקומים</button><button data-t="surprises">הפתעות</button><button data-t="world">עריכת העולם</button><button data-t="settings">הגדרות המשחק</button><button data-t="versions">גרסאות</button>';
 $('tools').onclick=e=>{const b=e.target.closest('button');if(b)editor(k=>k[b.dataset.t]())};
 $('exit').onclick=()=>{if(online){if(db.role&&db.role!=='player'){rpc('logout').catch(()=>{});bye()}return}people()};
