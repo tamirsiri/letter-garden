@@ -81,13 +81,15 @@ const world=()=>{const i=K.now().at,w=WORLDS[i],s=spare();
 
 const NUMS=[['word','נקודות למילה',10,500],['slip','כמה יורד על כל שתי טעויות',0,100],['floor','מינימום נקודות למילה',10,500],['gift','בונוס מהירות מרבי',0,50],['chal','נקודות לאתגר עולם',5,1000],['win','אחוז הצלחה לעבור אתגר',10,100],['need','כוכבים לפתיחת עולם, 0 = הכול פתוח',0,24],['rename','ימים בין שינויי שם, 0 = תמיד',0,365]];
 const ONS={hint:'כפתור הרמז',memory:'שאלות כתיבה מהזיכרון באתגר',board:'טבלת השיאים לתלמידים'};
-const TEXTS=[['title','שם המשחק',30],['news','הודעה לכל התלמידים, מעל המפה',200],['hello','כותרת מסך הכניסה',60]];
+const TEXTS=[['title','שם המשחק',30],['news','הודעה לכל התלמידים, מעל המפה',200],['hello','כותרת מסך הכניסה',60],['pick','מסך הכניסה: בחירת החיה',60],['ask1','מסך הכניסה: השאלה על השם',60],['note','מסך הכניסה: ההסבר מתחת לשם',160],['start','מסך הכניסה: הכפתור',20]];
+const collect=f=>{const g=game();for(const p of['num','on','text'])g[p]={...(g[p]||{})}; // each window changes only its own fields; everything else stays as it was
+  for(const e of f.elements){const k=e.name.slice(2);if(/^n_/.test(e.name)){const v=Number(e.value);if(v===NUM0[k])delete g.num[k];else g.num[k]=v}else if(/^o_/.test(e.name)){if(e.checked)delete g.on[k];else g.on[k]=false}else if(/^t_/.test(e.name)){const v=e.value.trim();if(!v||v===TEXT0[k])delete g.text[k];else g.text[k]=v}}return g};
 const settings=()=>{const {NUM,ON,TEXT}=K.now();
   show(`<h2>הגדרות המשחק</h2><form data-f="ed" class="ed"><h3>טקסטים</h3>${TEXTS.map(([k,t,m])=>`<label>${t}<input name="t_${k}" maxlength="${m}" value="${esc(TEXT[k])}" ${TEXT0[k]?`placeholder="${esc(TEXT0[k])}"`:''}></label>`).join('')}
   <h3>ניקוד וכללים</h3><div class="two">${NUMS.map(([k,t,a,b])=>`<label>${t}<input type="number" inputmode="numeric" name="n_${k}" min="${a}" max="${b}" step="1" required value="${NUM[k]}"></label>`).join('')}</div><small>הניקוד החדש חל על מילים שייפתרו מעכשיו. נקודות שכבר נצברו לא משתנות.</small>
   <h3>מה פעיל במשחק</h3>${Object.entries(ONS).map(([k,t])=>`<label class="ck"><input type="checkbox" name="o_${k}" ${ON[k]?'checked':''}>${t}</label>`).join('')}
   <p id="ederr" role="alert"></p><div class="row"><button class="go">שמירה לכולם</button><button type="button" data-a="close">ביטול</button></div></form>`,
-  {save(f){const g=game();g.num={};g.on={};g.text={};for(const k in NUM0){const v=Number(f['n_'+k].value);if(v!==NUM0[k])g.num[k]=v}for(const k in ON0)if(!f['o_'+k].checked)g.on[k]=false;for(const k in TEXT0){const v=f['t_'+k].value.trim();if(v&&v!==TEXT0[k])g.text[k]=v}
+  {save(f){const g=collect(f);
     if(+f.n_floor.value>+f.n_word.value)return fail(WHERE.floor+'.');publish(g,'הגדרות המשחק')}})};
 
 /* Every save keeps the version before it */
@@ -106,5 +108,26 @@ const surprises=()=>{const s=game().sur||{},add={...(s.add||{})},off=new Set(s.o
    click(e,b){const f=box.querySelector('form');if(e==='flip'){const w=b.dataset.k;if(has(add,w)&&!has(K.ow.dict,w))delete add[w];else if(off.has(w))off.delete(w);else off.add(w);rows()}
     if(e==='plus'){const w=f.w.value.trim().toLowerCase(),m=f.em.value.trim(),h=f.h.value.trim();if(!K.isWord(w))return fail('המילה צריכה להיות באנגלית, 2 עד 12 אותיות.');if(has(WORDS,w))return fail('המילה הזאת כבר חלק מהמשחק.');if(!m||!h)return fail('צריך גם אימוג׳י וגם תרגום לעברית.');add[w]=[m,h];off.delete(w);f.w.value=f.em.value=f.h.value='';fail('');rows()}},
    save(){const g=game();g.sur={add,off:[...off]};publish(g,'מילות ההפתעה')}});rows()};
-return{word,world,settings,versions,places,surprises};
+/* The guide and the animals */
+const A=K.A,PETS=[['max','הכלב'],['bella','הפרה'],['riki','התרנגול'],['luna','החתולה']];
+const SAY=[['g_hello','פתיחה, ליד הרמקול'],['g_first','האות הראשונה'],['g_next','האותיות הבאות'],['g_wrong','אות לא נכונה'],['g_make','לפני "צרו!"'],['g_drag','גרירה למקום'],['g_turn','סיום המדריך'],['h_listen','עזרה: להקשיב'],['h_make','עזרה: ליצור'],['h_stuck','עזרה: נתקעו'],['h_drag','עזרה: לגרור'],['h_done','עזרה: לאתגר']];
+const guide=()=>{const {NUM,ON,TEXT}=K.now();let who='max',t=0;
+  const face=()=>{$('gface').innerHTML=A.svg(who,0,'height:170px;margin:0 auto')};
+  show(`<h2>המדריך והחיות</h2><div id="gface"></div><p style="text-align:center"><small>לחצו "נסו" כדי לשמוע את המשפט. רק אתם רואים את השינויים, עד השמירה.</small></p>
+  <form data-f="ed" class="ed"><h3>החיות</h3>${PETS.map(([k,d])=>`<div class="two"><label>השם של ${d}<input name="t_n_${k}" maxlength="12" value="${esc(TEXT['n_'+k])}"></label><div style="align-self:end"><button type="button" data-e="see" data-k="${k}">הצגה</button>${k==='max'?'':`<label class="ck" style="display:inline-flex;margin-inline-start:12px"><input type="checkbox" name="o_p_${k}" ${ON['p_'+k]?'checked':''}>אפשר לבחור</label>`}</div></div>`).join('')}
+  <h3>מה המדריך אומר</h3><small>{שם} הוא השם של החיה, ו־{אות} היא האות שצריך ללחוץ עליה.</small>${SAY.map(([k,d])=>`<label>${d}<textarea name="t_${k}" rows="2" maxlength="${k[0]==='g'?160:120}">${esc(TEXT[k])}</textarea><button type="button" data-e="try" data-k="${k}">נסו</button></label>`).join('')}
+  <label>מה החיה אומרת כשלוחצים עליה, משפטים מופרדים ב־|<textarea name="t_cheer" rows="3" maxlength="400">${esc(TEXT.cheer)}</textarea></label>
+  <h3>איך הוא עובד</h3><div class="two"><label>בכמה עולמות המדריך עוזר, 0 = כבוי<input type="number" name="n_guide" min="0" max="6" step="1" required value="${NUM.guide}"></label><label>אחרי כמה שניות הוא עוזר<input type="number" name="n_idle" min="5" max="120" step="1" required value="${NUM.idle}"></label></div>
+  <label class="ck"><input type="checkbox" name="o_ask" ${ON.ask?'checked':''}>החיה שואלת שאלות עם כפתורי תשובה</label><label class="ck"><input type="checkbox" name="o_voice" ${ON.voice?'checked':''}>החיה מדברת בקול</label>
+  <p id="ederr" role="alert"></p><div class="row"><button class="go">שמירה לכולם</button><button type="button" data-a="close">ביטול</button></div></form>`,
+  {click(e,b){const f=box.querySelector('form');if(e==='see'){who=b.dataset.k;face();const c=$('gface').querySelector('.pet').classList;c.add('joy');clearTimeout(t);t=setTimeout(()=>c.remove('joy'),1500);box.scrollTo({top:0,behavior:'smooth'})}
+    if(e==='try'){const x=(f['t_'+b.dataset.k].value.trim()||TEXT0[b.dataset.k]).replace('{שם}',f['t_n_'+who].value).replace('{אות}','t'),c=$('gface').querySelector('.pet').classList;c.add('talk');clearTimeout(t);t=setTimeout(()=>c.remove('talk'),700+x.length*75);K.speak(x,true,true,A.VOICE[who]);box.scrollTo({top:0,behavior:'smooth'})}},
+   save(f){publish(collect(f),'המדריך והחיות')}});face()};
+const answers=()=>{let l=copy(game().qa||[]);
+  const rows=()=>{$('ql').innerHTML=l.map((x,i)=>`<div><span><strong>${esc(x.q)}</strong><br>${esc(x.a)}</span><span style="flex:none"><button type="button" data-e="fix" data-i="${i}">עריכה</button> <button type="button" data-e="cut" data-i="${i}">מחיקה</button></span></div>`).join('')||'<p>עוד לא הוספתם תשובות. התשובות המובנות ממשיכות לעבוד.</p>'};
+  show(`<h2>התשובות של החיות</h2><p>כשתלמיד שואל משהו עם אחת ממילות המפתח, הוא מקבל את התשובה שלכם. היא קודמת לתשובות המובנות, אז אפשר גם להחליף אותן.</p><form data-f="ed" class="ed"><label>מילות מפתח, עם פסיק ביניהן<input name="q" maxlength="100" autocomplete="off" placeholder="מבחן, מתי המבחן"></label><label>התשובה<textarea name="a" rows="2" maxlength="300"></textarea></label><div class="row" style="margin:0"><button type="button" data-e="plus">הוספה לרשימה</button></div><div id="ql" class="list"></div><p id="ederr" role="alert"></p><div class="row"><button class="go">שמירה לכולם</button><button type="button" data-a="close">ביטול</button></div></form>`,
+  {click(e,b){const f=box.querySelector('form');if(e==='plus'){const q=f.q.value.trim(),a=f.a.value.trim();if(!q||!a)return fail('צריך גם מילות מפתח וגם תשובה.');if(/[<>]/.test(q+a))return fail('אי אפשר להשתמש בסימנים < או >.');l.push({q,a});f.q.value=f.a.value='';fail('');rows()}
+    if(e==='cut'){l.splice(+b.dataset.i,1);rows()}if(e==='fix'){const x=l.splice(+b.dataset.i,1)[0];f.q.value=x.q;f.a.value=x.a;rows();f.a.focus()}},
+   save(f){if(f.q.value.trim()&&f.a.value.trim())return fail('יש תשובה שעוד לא הוספתם. לחצו קודם "הוספה לרשימה".');const g=game();if(l.length)g.qa=l;else delete g.qa;publish(g,'תשובות החיות')}});rows()};
+return{word,world,settings,versions,places,surprises,guide,answers};
 };

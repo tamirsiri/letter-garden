@@ -59,6 +59,7 @@ const clean = (s, free) => {
   // Open world: s = surprise words collected, d = world -> [[word, x, y]] placed as decoration. Neither gives points
   if (Array.isArray(s.s)) { const a = [...new Set(s.s.filter(k => typeof k === 'string' && isWord(k)))].slice(0, 500); if (a.length) r.s = a; }
   if (s.d && typeof s.d === 'object') for (let i = 0; i < 6; i++) if (Array.isArray(s.d[i])) { const a = s.d[i].filter(x => Array.isArray(x) && typeof x[0] === 'string' && isWord(x[0])).slice(-20).map(x => [x[0], clamp(x[1], 0, 1000), clamp(x[2], 0, 1000)]); if (a.length) (r.d = r.d || {})[i] = a; }
+  if (Number.isInteger(s.pet) && s.pet >= 0 && s.pet < 4) r.pet = s.pet; // which animal goes along
   if (Number.isInteger(s.hat) && s.hat > 0 && s.hat < 7 && (free || r.ch[s.hat - 1])) r.hat = s.hat;
   return r;
 };
@@ -71,14 +72,16 @@ const merge = (old, now, log, G, free) => { // finished words keep their points;
   Object.assign(r.ch, old.ch);
   if (old.s) r.s = [...new Set([...old.s, ...(r.s || [])])].slice(0, 500);
   if (old.d && !(now && now.d)) r.d = old.d;
+  if (old.pet !== undefined && r.pet === undefined) r.pet = old.pet;
   return r;
 };
 const points = s => Object.values(s.w).reduce((a, x) => a + x[1], 0) + Object.values(s.ch).reduce((a, x) => a + (x === 1 ? 30 : x), 0);
 
 /* The owner's own version of the game. Only what differs from the built-in game is kept:
    words {key: {he,s,c,an,shape,emoji}}, worlds [{name,prize,bg,words}], num, on, text */
-const NUM = { word: [40, 10, 500], slip: [2, 0, 100], floor: [32, 10, 500], gift: [3, 0, 50], chal: [30, 5, 1000], need: [8, 0, 24], win: [75, 10, 100], rename: [7, 0, 365] };
-const ON = ['board', 'hint', 'memory'], TEXT = { title: 30, hello: 60, news: 200 };
+const NUM = { word: [40, 10, 500], slip: [2, 0, 100], floor: [32, 10, 500], gift: [3, 0, 50], chal: [30, 5, 1000], need: [8, 0, 24], win: [75, 10, 100], rename: [7, 0, 365], guide: [1, 0, 6], idle: [11, 5, 120] };
+const ON = ['board', 'hint', 'memory', 'ask', 'voice', 'p_bella', 'p_riki', 'p_luna'];
+const TEXT = { title: 30, hello: 60, news: 200, ask1: 60, note: 160, start: 20, pick: 60, n_max: 12, n_bella: 12, n_riki: 12, n_luna: 12, g_hello: 160, g_first: 160, g_next: 160, g_wrong: 160, g_make: 160, g_drag: 160, g_turn: 160, h_listen: 120, h_make: 120, h_stuck: 120, h_drag: 120, h_done: 120, cheer: 400 };
 const numbers = G => Object.fromEntries(Object.entries(NUM).map(([k, x]) => [k, G.num && Object.hasOwn(G.num, k) ? G.num[k] : x[0]]));
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 const text1 = (x, max) => { const t = tidy(x); return t.length <= max && !/[<>\u0000-\u001f]/.test(t) ? t : null; };
@@ -116,6 +119,10 @@ const checkGame = g => { // returns the tidy version, or {bad: where} when somet
   const add = Object.entries(obj(obj(g.sur).add)), off = obj(g.sur).off; if (add.length > 300) return bad('sur');
   for (const [k, v] of add) { const he = Array.isArray(v) && text1(v[1], 30), e = Array.isArray(v) && typeof v[0] === 'string' ? v[0].trim() : ''; if (!isWord(k) || !he || !e || e.length > 16 || /[\x21-\x7e\u0590-\u05ff]/.test(e)) return bad('sur'); r.sur = r.sur || {}; (r.sur.add = r.sur.add || {})[k] = [e, he]; }
   if (Array.isArray(off)) { const a = [...new Set(off.filter(k => typeof k === 'string' && isWord(k)))].slice(0, 500); if (a.length) (r.sur = r.sur || {}).off = a; }
+  if (Array.isArray(g.qa) && g.qa.length) { // the owner's own questions and answers for the animals
+    if (g.qa.length > 80) return bad('qa'); r.qa = [];
+    for (const x of g.qa.map(obj)) { const q = text1(x.q, 100), a = text1(x.a, 300); if (!q || !a) return bad('qa'); r.qa.push({ q, a }); }
+  }
   const t = obj(g.text); for (const k in TEXT) if (t[k]) { const v = text1(t[k], TEXT[k]); if (v === null) return bad(k); if (v) (r.text = r.text || {})[k] = v; }
   return r;
 };

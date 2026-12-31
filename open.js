@@ -32,7 +32,7 @@ const letters=ws=>{const n={};for(const w of ws){const c={};for(const l of w)c[l
 const area=()=>{const w=(bench.offsetWidth||260)/st.k,h=(bench.offsetHeight||120)/st.k;return{x0:st.bx-w/2,x1:st.bx+w/2,y0:st.by-h/2,y1:st.by+h/2}}; // the building place, in map units
 const inside=(x,y,a,m)=>x>a.x0-m&&x<a.x1+m&&y>a.y0-m&&y<a.y1+m;
 const free=(z,others,span)=>{const S=Object.values(seats()),R=st.L,lo=span?span[0]:st.W/ZONES*z,hi=span?span[1]:st.W/ZONES*(z+1),a=st.open?area():null,D=decors();
-  const ok=(x,y,d)=>x>R&&x<st.W-R&&y>200&&y<HIGH-R*.6&&!S.some(([a,b])=>Math.abs(X(a/1000)-x)<108+R*.45&&y>b-150-R*.4&&y<b+94+R*.45)&&!(a&&inside(x,y,a,R*.5))&&!D.some(o=>Math.hypot(X(o[1]/1000)-x,o[2]-y)<78+R*.4)&&!others.some(o=>Math.hypot(o.x-x,o.y-y)<R*d);
+  const pw=($('pal').offsetWidth+10)/st.k,ph=($('pal').offsetHeight-6)/st.k,ok=(x,y,d)=>!(span&&x<span[2]+pw&&y>HIGH-ph)&&x>R&&x<st.W-R&&y>200&&y<HIGH-R*.6&&!S.some(([a,b])=>Math.abs(X(a/1000)-x)<108+R*.45&&y>b-150-R*.4&&y<b+94+R*.45)&&!(a&&inside(x,y,a,R*.5))&&!D.some(o=>Math.hypot(X(o[1]/1000)-x,o[2]-y)<78+R*.4)&&!others.some(o=>Math.hypot(o.x-x,o.y-y)<R*d);
   for(const d of[1.9,1.4,1.05]){for(let i=0;i<160;i++){const x=lo+Math.random()*(hi-lo),y=210+Math.random()*750;if(ok(x,y,d))return[x,y]}}
   return[lo+Math.random()*(hi-lo),HIGH-R*.7]};
 const glyph=(l,s)=>{const g=G[l];return trace(l,(u,v)=>[(u-.5)*g[0]*s,mix(g[1],g[2],v)*s+s*.26])};
@@ -78,7 +78,7 @@ const chart=()=>{const S=seats();$('mini').innerHTML='<b id="win"></b>'+Object.e
 
 /* ---------- One empty place at a time: the game brings the child to it ---------- */
 const nextUp=from=>{const S=seats(),todo=WORLDS[st.at].words.filter(k=>!ok1(k)).sort((a,b)=>S[a][0]-S[b][0]);return decors().map(d=>d[0]).find(mine)||todo.find(k=>S[k][0]>(from??-1))||todo[0]};
-const focus=(k,say)=>{if(!k||st.busy)return;const[sx,y]=seats()[k],x=X(sx/1000),w=field.clientWidth/st.k,l=clampN(x-w/2,0,Math.max(0,st.W-w)),m=Math.max(st.R,54/st.k),span=[l+m,l+w-m];st.sel=k;
+const focus=(k,say)=>{if(!k||st.busy)return;const[sx,y]=seats()[k],x=X(sx/1000),w=field.clientWidth/st.k,l=clampN(x-w/2,0,Math.max(0,st.W-w)),m=Math.max(st.R,54/st.k),span=[l+m,l+w-m,l];st.sel=k;
   field.querySelectorAll('.seat').forEach(e=>e.classList.toggle('sel',e.dataset.seat===k));
   if(!decors().some(d=>d[0]===k)){st.open=true;st.pick=-1;st.bx=x;st.by=y;tray();const h=bench.offsetHeight/st.k,D=decors(),low=y+110+h/2,high=y-150-h/2,busy=q=>D.filter(d=>Math.abs(X(d[1]/1000)-x)<240&&Math.abs(d[2]-q)<h/2+70).length+(q+h/2>HIGH-4||q-h/2<90?5:0);
     st.by=busy(high)<busy(low)?high:low;tray();clearUnder(span);gather(k,span);deco()}else tray();
@@ -98,7 +98,7 @@ const create=()=>{if(!st.rack.length||st.busy)return;const w=st.rack.map(i=>st.p
   const twin=here?decors().findIndex(d=>d[0]===w):-1;if(twin>=0){speak(w);st.pick=twin;empty();st.open=false;tray();deco();goTo(X(decors()[twin][1]/1000));return tell(`כבר יצרתם ${w}. גררו אותו אל המקום הריק שלו.`,4500)}
   const o=thing(w);
   if(!o){if(plain.has(w)){fx(523,659);speak(w,true);return tell(`${w} היא מילה אמיתית באנגלית! אין לה ציור, נסו מילה אחרת.`,5000)}
-    st.miss++;fx(220,196);shake();return tell('לא מצאתי חפץ למילה הזאת. שנו את הסדר, או החליפו אות.',5000)}
+    st.miss++;fx(220,196);shake();react('oops',1500);return tell('לא מצאתי חפץ למילה הזאת. שנו את הסדר, או החליפו אות.',5000)}
   morph(o,here)};
 const morph=(o,target)=>{ // the letters bend into the object right where they stand, a little larger first
   const w=o.w,cs=cells(o),r=field.getBoundingClientRect(),z=(target?ART:OBJ)*st.k,K1=Math.min(z*1.75,r.height*.8/360),x=st.bx,y=clampN(st.by,190,880),cx=r.left+x*st.k-field.scrollLeft,cy=r.top+y*st.k,t0=performance.now(),D=calm?1:1000;
@@ -107,7 +107,7 @@ const morph=(o,target)=>{ // the letters bend into the object right where they s
   st.busy=true;st.open=false;tray();fly.removeAttribute('hidden');fly.setAttribute('viewBox',`0 0 ${innerWidth} ${innerHeight}`);tell('רגע של קסם…');
   fly.innerHTML=`<g id="fly1"><g id="fu" transform="translate(${bx} ${by}) scale(${K1})" opacity="0">${o.back||''}${base(o)}</g><g>${cs.map((_,i)=>`<path class="fl" fill="${tone(o,i)}" stroke="${o.c[2]}" stroke-width="3" paint-order="stroke"/>`).join('')}</g><g id="ff" transform="translate(${bx} ${by}) scale(${K1})" opacity="0">${o.front||''}</g></g>`;
   const ps=[...fly.querySelectorAll('.fl')],me=st;if(target)fx(523,659,784,1047);else fx(659,523,784,988,1319);speak(w,true);
-  st.after=()=>{st.after=null;stop();st.busy=false;const D=decors();D.push([w,Math.round(x/st.W*1000),Math.round(y)]);while(D.length>20)D.shift();st.pick=D.length-1;if(!target){const P=K.P();P.s=P.s||[];if(!P.s.includes(w))P.s.push(w)}K.save();empty();for(const t of st.pool)if(!t.in&&Math.hypot(t.x-x,t.y-y)<110)[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in));lets();deco();
+  st.after=()=>{st.after=null;stop();st.busy=false;const D=decors();D.push([w,Math.round(x/st.W*1000),Math.round(y)]);while(D.length>20)D.shift();st.pick=D.length-1;if(!target){const P=K.P();P.s=P.s||[];if(!P.s.includes(w))P.s.push(w)}K.save();react('joy',1600);empty();for(const t of st.pool)if(!t.in&&Math.hypot(t.x-x,t.y-y)<110)[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in));lets();deco();
     if(target)guide();else tell(`${w} זה ${o.he}! הוא נשאר כאן. אפשר לגרור אותו, או לפרק אותו חזרה לאותיות.`,7000)};
   const tick=now=>{if(st!==me||!st.busy)return;const t=Math.min(1,(now-t0)/D);
     ps.forEach((p,i)=>{let e=Math.min(1,Math.max(0,t*1.5-i*.5/ps.length));e=e<.5?4*e**3:1-(2-2*e)**3/2;p.setAttribute('d',trace(w[i],(u,v)=>{const a=from[i](u,v),b=cs[i](u,v);return[mix(a[0],bx+b[0]*K1,e),mix(a[1],by+b[1]*K1,e)-Math.sin(Math.PI*e)*26]}))});
@@ -127,11 +127,11 @@ const land=(cx,cy)=>{const r=$('land').getBoundingClientRect(),f=field.getBoundi
 const seatAt=([x,y])=>{let b=null,bd=Math.max(130,56/st.k);for(const[k,[a,c]]of Object.entries(seats())){const d=Math.hypot(X(a/1000)-x,c-y);if(d<bd){bd=d;b=k}}return b};
 const setDown=(i,p)=>{const D=decors(),d=D[i],w=d[0],k=seatAt(p),o=thing(w);st.pick=i;
   if(mine(w)&&k===w){D.splice(i,1);return win(w)}
-  if(k&&!ok1(k)){if(mine(w)){st.miss++;fx(220,196);tell(`${w} לא שייך לכאן. חפשו את המקום הריק שלו.`,4000)}else{fx(330,294);tell(`זה ${w}, ${o.he}. לא זה מה שחסר כאן!`,4500)}return deco()}
+  if(k&&!ok1(k)){if(mine(w)){st.miss++;fx(220,196);react('oops',1500);tell(`${w} לא שייך לכאן. חפשו את המקום הריק שלו.`,4000)}else{fx(330,294);tell(`זה ${w}, ${o.he}. לא זה מה שחסר כאן!`,4500)}return deco()}
   d[1]=Math.round(p[0]/st.W*1000);d[2]=Math.round(clampN(p[1],110,930));fx(392);K.save();deco();chart();if(mine(w))guide()};
 const win=k=>{const h=st.hints[k]||0,[x,y]=seats()[k];if(st.redo)st.redo.delete(k);const s=Math.max(1,3-(h>0)-(st.miss>1)),msg=K.seal(k,s,st.miss,Date.now()-(st.t0||Date.now()));st.miss=0;st.t0=0;st.sel=null;st.pick=-1;st.scroll=field.scrollLeft;paint();
-  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML=K.confetti(X(x/1000),y,120);$('land').append(g);setTimeout(()=>g.remove(),1500);fx(523,659,784,1047);speak(k);
-  const w=WORLDS[st.at];if(w.words.every(ok1)){fx(523,659,784,1047,1319,1568);tell(msg+' כל הנוף התעורר לחיים!',6000);if(tut)tutEnd()}else{tell(msg,4500);const me=st,from=seats()[k][0];if(tut)tut.done=true;setTimeout(()=>{if(st===me&&!st.busy&&!K.editing()&&!$('map').hidden&&!st.rack.length){focus(nextUp(from),true);if(tut)tutLast()}},calm?0:1900)}K.tabs()};
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML=K.confetti(X(x/1000),y,120);$('land').append(g);setTimeout(()=>g.remove(),1500);fx(523,659,784,1047);speak(k);react('joy',2600);st.wins=(st.wins||0)+1;
+  const w=WORLDS[st.at];if(w.words.every(ok1)){fx(523,659,784,1047,1319,1568);tell(msg+' כל הנוף התעורר לחיים!',6000);if(tut)tutEnd()}else{tell(msg,4500);const me=st,from=seats()[k][0];if(tut)tut.done=true;setTimeout(()=>{if(st===me&&!st.busy&&!K.editing()&&!$('map').hidden&&!st.rack.length){const go=()=>{if(st===me&&!st.busy&&!st.rack.length)focus(nextUp(from),true)};if(!tut&&K.on('ask')&&st.wins%2===0)question(k,go);else go();if(tut)tutLast()}},calm?0:1900)}K.tabs()};
 const goTo=x=>{st.goal=x;st.goalT=performance.now()+900;field.scrollTo({left:x*st.k-field.clientWidth/2,behavior:calm?'auto':'smooth'})};
 const listen=k=>{if(st.busy)return;const i=st.pick,d=decors()[i];if(d&&d[0]===k&&!ok1(k)){const[x,y]=seats()[k];return setDown(i,[X(x/1000),y])} // the chosen object, and then a press on its place
   if(tut&&k===tut.k)tut.heard=true;speak(k,true);if(ok1(k))return tell(`${k}, ${WORDS[k].he}`,3000);focus(k)};
@@ -194,6 +194,23 @@ addEventListener('keydown',e=>{if(!st||st.busy||!K.active()||e.ctrlKey||e.metaKe
   if(e.key==='Backspace'&&st.rack.length)return back(st.rack.length-1);if(e.key==='Enter'&&e.target.tagName!=='BUTTON'&&!e.target.closest('g'))return create();
   if(e.key==='ArrowLeft')return go(-1);if(e.key==='ArrowRight')return go(1);const c=/^Key[A-Z]$/.test(e.code)?e.code[3].toLowerCase():'',t=c&&nearest(c);if(t)take(t.i)});
 
+/* ---------- The animal that goes along: it stands in the corner, reacts, talks and asks ---------- */
+const A=K.A;let pose='',poseT=0;
+const mark=(box,c,on)=>{const p=box.querySelector('.pet');if(p)p.classList.toggle(c,on)};
+const talkFor=(box,text)=>{mark(box,'talk',true);clearTimeout(box.talkT);box.talkT=setTimeout(()=>mark(box,'talk',false),Math.min(9000,700+text.length*75))};
+const react=(c,ms=0)=>{if(pose===c&&c==='nap')return;pose=c;clearTimeout(poseT);for(const x of['joy','oops','nap','wave'])mark($('pal'),x,x===c);if(ms)poseT=setTimeout(()=>react(''),ms)};
+let worn='';
+const dress=()=>{const k=K.pet(),h=K.hat(),id=k+h+K.text('n_'+k);if(id===worn)return;worn=id;$('pal').innerHTML=A.svg(k,h);$('foxa').innerHTML=A.svg(k,h);$('chata').innerHTML=A.svg(k,h);document.querySelectorAll('.nev').forEach(e=>{e.setAttribute('viewBox',A.FACE);e.innerHTML=A.draw(k,h)});$('helpn').textContent='שאלו את '+K.text('n_'+k);$('pal').setAttribute('aria-label',K.text('n_'+k));react('wave',2200)};
+$('pal').onclick=()=>{if(!st)return;const l=K.text('cheer').split('|').map(s=>s.trim()).filter(Boolean),t=l[Math.floor(Math.random()*l.length)];if(!t)return react('joy',1200);react('joy',900);talkFor($('pal'),t);tell(t,4500);if(K.on('voice'))speak(t,false,true,A.VOICE[K.pet()])};
+let after=null,askT=0;
+const chatOff=()=>{$('chat').hidden=true;$('pal').style.visibility='';clearTimeout(askT);const f=after;after=null;if(f)f()};
+const question=(k,next)=>{ // a small question about the word that was just made; it gives no points and can be skipped
+  const he=w=>WORDS[w].he.split(',')[0].trim(),right=he(k),others=[...new Set(Object.keys(WORDS).map(he))].filter(h=>h!==right),t=`יצרתם ${k}! מה הפירוש של ${k}?`;after=next;
+  $('chatt').textContent=t;$('chatb').innerHTML=K.shuffle([right,...K.shuffle(others).slice(0,2)]).map(h=>`<button data-h="${esc(h)}">${esc(h)}</button>`).join('')+'<button data-h="" class="skip">המשך</button>';$('chat').hidden=false;$('pal').style.visibility='hidden';talkFor($('chata'),t);speak(k,true);
+  const me=st;clearTimeout(askT);askT=setTimeout(()=>{if(st===me)chatOff()},20000);
+  $('chatb').onclick=e=>{const b=e.target.closest('button');if(!b||$('chatb').dataset.done)return;if(!b.dataset.h)return chatOff();const ok=b.dataset.h===right;$('chatb').dataset.done='1';b.classList.add(ok?'yes':'no');for(const x of $('chatb').children)if(x.dataset.h===right)x.classList.add('yes');
+    mark($('chata'),ok?'joy':'oops',true);fx(...(ok?[523,659,784]:[330,294]));$('chatt').textContent=ok?`נכון! ${k} זה ${right}.`:`כמעט! ${k} זה ${right}.`;clearTimeout(askT);askT=setTimeout(()=>{delete $('chatb').dataset.done;mark($('chata'),'joy',false);mark($('chata'),'oops',false);chatOff()},1900)}};
+
 /* ---------- The guide: a finger that goes to the next thing to do, and a dog called Max who explains it. Only the first world has it; later he answers questions ---------- */
 const TUT='letter-garden-guide';let tut=null,help=null,idle=performance.now(),hx=0,hy=0,hrun=0,fx1=-999,fy1=0,fw=0;
 const taughtList=()=>{try{return JSON.parse(localStorage.getItem(TUT))||[]}catch(e){return[]}};
@@ -204,35 +221,35 @@ const tutEnd=()=>{tut=null;try{localStorage.setItem(TUT,JSON.stringify([...new S
 const inView=x=>{const v=view();return x>v.l+st.R*.5&&x<v.r-st.R*.5};
 const step1=()=>{ // {at: selector, to: selector for a drag, text}
   if(st.busy)return null;const k=tut?tut.k:st.sel,D=decors(),i=D.findIndex(d=>mine(d[0]));
-  if(tut&&tut.last)return{at:`[data-seat="${st.sel}"] .horn`,text:'כל הכבוד, ככה יוצרים! עכשיו תורכם. הקשיבו ובנו לבד. יש שאלה? לחצו על הכפתור שלי למטה.'};
+  if(tut&&tut.last)return{at:`[data-seat="${st.sel}"] .horn`,text:K.text('g_turn')};
   if(tut&&tut.done)return null;
-  if(i>=0)return{at:`[data-dec="${i}"] rect`,to:`[data-seat="${D[i][0]}"] .halo`,x:X(D[i][1]/1000),text:tut?'קסם! המילה הפכה לחפץ. עכשיו גררו אותו אל העיגול הזוהר.':'גררו את החפץ אל המקום הריק שלו.'};
-  if(!k||ok1(k))return K.P().ch[st.at]||$('owchal').hidden?null:{at:'#owchal',text:'הכול במקום! לחצו כאן לאתגר.'};
+  if(i>=0)return{at:`[data-dec="${i}"] rect`,to:`[data-seat="${D[i][0]}"] .halo`,x:X(D[i][1]/1000),text:K.text(tut?'g_drag':'h_drag')};
+  if(!k||ok1(k))return K.P().ch[st.at]||$('owchal').hidden?null:{at:'#owchal',text:K.text('h_done')};
   const horn1={at:`[data-seat="${k}"] .horn`,x:X(seats()[k][0]/1000)},w=st.rack.map(i=>st.pool[i].c).join('');
-  if(!tut){if(!st.rack.length)return{...horn1,text:'לחצו על הרמקול ושמעו מה חסר כאן.'};return w.length>=k.length?{at:'#make',text:'מוכנים? לחצו "צרו!"'}:{at:K.on('hint')?'#owhint':'#bench',text:K.on('hint')?'נתקעתם? לחצו על רמז.':'המשיכו לאסוף אותיות.'}}
-  if(!tut.heard)return{...horn1,text:'הב הב! אני מקס, ואני אדריך אתכם. משהו חסר כאן. לחצו על הרמקול ותשמעו מה.'};
+  if(!tut){if(!st.rack.length)return{...horn1,text:K.text('h_listen')};return w.length>=k.length?{at:'#make',text:K.text('h_make')}:{at:K.on('hint')?'#owhint':'#bench',text:K.on('hint')?K.text('h_stuck'):'המשיכו לאסוף אותיות.'}}
+  if(!tut.heard)return{...horn1,text:K.text('g_hello')};
   let n=0;while(n<w.length&&w[n]===k[n])n++;
-  if(n<w.length)return{at:`[data-r="${n}"]`,text:'האות הזאת לא מתאימה כאן. לחצו עליה כדי להחזיר אותה.'};
-  if(n===k.length)return{at:'#make',text:'המילה מוכנה! לחצו "צרו!" וראו מה קורה.'};
-  const t=nearest(k[n]);if(!t)return null;return{at:`[data-l="${t.i}"]`,x:t.x,text:n?`יופי! עכשיו לחצו על האות ${k[n]}`:`שמעתם? המילה מתחילה באות ${k[0]}. לחצו עליה!`,quiet:true}};
-const handOff=()=>{cancelAnimationFrame(hrun);hrun=0;help=null;$('hand').hidden=true;$('fox').hidden=true;$('bubble').classList.remove('off')};
+  if(n<w.length)return{at:`[data-r="${n}"]`,text:K.text('g_wrong')};
+  if(n===k.length)return{at:'#make',text:K.text('g_make')};
+  const t=nearest(k[n]);if(!t)return null;return{at:`[data-l="${t.i}"]`,x:t.x,text:K.text(n?'g_next':'g_first',{c:k[n]}),quiet:true}};
+const handOff=()=>{cancelAnimationFrame(hrun);hrun=0;help=null;$('hand').hidden=true;$('fox').hidden=true;$('pal').style.visibility='';$('bubble').classList.remove('off')};
 const handGo=()=>{if(hrun)return;const f0=field.getBoundingClientRect();hx=f0.left+f0.width/2;hy=f0.bottom-30;let t0=performance.now(),last='';
   const mid=s=>{const e=s&&document.querySelector(s);if(!e||e.closest('[hidden]'))return null;const r=e.getBoundingClientRect();return r.width?[r.left+r.width/2,r.top+r.height/2]:null};
   const run=now=>{hrun=requestAnimationFrame(run);const on=(tut||help)&&K.active()&&!(drag&&drag.go),s=on?step1():null,a=s&&mid(s.at),H=$('hand'),F=$('fox');
     if(tut&&tut.last&&now-tut.last>7000)return tutEnd();
-    if(!a){H.hidden=F.hidden=true;$('bubble').classList.toggle('off',!!tut&&!st.busy&&!tut.done);last='';return}
-    const key=s.at+s.text;if(key!==last){last=key;t0=now;$('foxt').textContent=s.text;$('foxskip').hidden=!tut;if(tut&&tut.said!==s.text){tut.said=s.text;if(!s.quiet)speak(s.text,false,true)}if(s.x!==undefined&&!inView(s.x))goTo(s.x)}
+    if(!a){H.hidden=F.hidden=true;$('pal').style.visibility='';$('bubble').classList.toggle('off',!!tut&&!st.busy&&!tut.done);last='';return}
+    const key=s.at+s.text;if(key!==last){last=key;t0=now;$('foxt').textContent=s.text;talkFor($('foxa'),s.text);$('foxskip').hidden=!tut;if(tut&&tut.said!==s.text){tut.said=s.text;if(!s.quiet&&K.on('voice'))speak(s.text,false,true,A.VOICE[K.pet()])}if(s.x!==undefined&&!inView(s.x))goTo(s.x)}
     let[x,y]=a,press=0;const c=s.to&&mid(s.to),T=(now-t0)/1000;
     if(c){const q=(T%2.4)/2.4,m=step(.18,.72,q);x+=(c[0]-x)*m;y+=(c[1]-y)*m;press=q>.1&&q<.8?1:0;if(calm){[x,y]=c}}else press=calm?0:Math.max(0,Math.sin(T*4.2))**2;
-    const g=calm?1:c&&T>.6?.5:.16;hx+=(x-hx)*g;hy+=(y-hy)*g;H.hidden=F.hidden=false;H.style.transform=`translate(${hx-13}px,${hy-4+(1-press)*9}px) scale(${1-press*.1})`;
+    const g=calm?1:c&&T>.6?.5:.16;hx+=(x-hx)*g;hy+=(y-hy)*g;H.hidden=F.hidden=false;$('pal').style.visibility='hidden';H.style.transform=`translate(${hx-13}px,${hy-4+(1-press)*9}px) scale(${1-press*.1})`;
     const f=field.getBoundingClientRect(),w=F.offsetWidth,h=F.offsetHeight,X1=clampN(a[0]-w/2,6,innerWidth-w-6),boxes=[bench,document.querySelector('.seat.sel .halo'),...(c?[document.querySelector(s.at),document.querySelector(s.to)]:[])].filter(e=>e&&!e.closest('[hidden]')).map(e=>e.getBoundingClientRect()),
       over=y=>boxes.reduce((n,r)=>n+Math.max(0,Math.min(X1+w,r.right)-Math.max(X1,r.left))*Math.max(0,Math.min(y+h,r.bottom)-Math.max(y,r.top)),0)+(y<f.top-34||y+h>innerHeight-4?1e6:0)+(y<a[1]+10&&y+h>a[1]-24?5e5:0),
       top=[a[1]-h-34,f.top+4,Math.max(a[1],c?c[1]:0)+80,f.bottom-h-4].reduce((b,y)=>over(y)<over(b)-60?y:b);
-    if(Math.hypot(X1-fx1,top-fy1)>16||w!==fw){fx1=X1;fy1=top;fw=w;F.style.transform=`translate(${X1}px,${top}px)`}$('bubble').classList.add('off')};
+    if(Math.hypot(X1-fx1,top-fy1)>16||w!==fw){const far=Math.hypot(X1-fx1,top-fy1)>60&&fx1>-900;fx1=X1;fy1=top;fw=w;if(far){mark($('foxa'),'walk',true);setTimeout(()=>mark($('foxa'),'walk',false),520)}F.style.transform=`translate(${X1}px,${top}px)`}$('bubble').classList.add('off')};
   hrun=requestAnimationFrame(run)};
-const busyNow=()=>{idle=performance.now();if(help&&!tut)handOff()};
+const busyNow=()=>{idle=performance.now();if(pose==='nap')react('');if(help&&!tut)handOff()};
 for(const k of['pointerdown','keydown','wheel'])addEventListener(k,busyNow,{capture:true,passive:true});
-setInterval(()=>{if(!st||st.at||tut||help||st.busy||drag||!K.active()||document.hidden||performance.now()-idle<11000)return;const s=step1();if(!s)return;if(s.x!==undefined&&!inView(s.x))goTo(s.x);help=true;handGo()},1000); // nobody stays stuck: after a while the finger shows what to do
+setInterval(()=>{if(!st)return;const quiet=performance.now()-idle;if(quiet>30000&&!tut&&!help)react('nap',0);if(st.at>=K.num().guide||tut||help||st.busy||drag||!K.active()||document.hidden||!$('chat').hidden||quiet<K.num().idle*1000)return;const s=step1();if(!s)return;if(s.x!==undefined&&!inView(s.x))goTo(s.x);help=true;handGo()},1000); // nobody stays stuck: after a while the finger shows what to do
 $('foxskip').onclick=()=>{if(tut)tutEnd()};
 const showMe=()=>{K.close();const k=nextUp();if(!k)return tell('הכול כבר במקום! אפשר לשחק שוב או לעבור עולם.',4000);if(st.rack.length)empty();focus(k);tutStart(k)};
 
@@ -248,6 +265,7 @@ const reply=raw=>{const q=plainHe(raw),k=st.sel&&!ok1(st.sel)?st.sel:nextUp(),N=
   if(has1('מתחילה','אות ראשונה'))return!k?'כל המילים כבר במקום!':!hintOn?'הרמזים סגורים עכשיו. הקשיבו שוב לרמקול!':(pay(),`המילה מתחילה באות <bdi>${k[0]}</bdi>. זה נחשב רמז.`);
   if(has1('כמה אותיות'))return k?`במילה הזאת יש ${k.length} אותיות. ראו את המשבצות במקום הבנייה.`:'כל המילים כבר במקום!';
   if(has1('פירוש','מה המילה','מה חסר','בעברית')&&!/[a-z]{2}/.test(q))return!k?'כל המילים כבר במקום!':!hintOn?'הרמזים סגורים עכשיו. הקשיבו שוב לרמקול!':(pay(),`המילה שחסרה פירושה בעברית: ${esc(WORDS[k].he)}. זה נחשב רמז.`);
+  for(const x of K.live().qa||[])if(x.q.split(',').some(t=>{t=plainHe(t);return t&&q.includes(t)}))return esc(x.a); // the owner's own answers come first
   const m=q.match(/^(?:איך (?:אומרים|כותבים|מאייתים|קוראים ל)|מה זה|מה זאת|תרגם|תרגמי|תרגום של) ?(?:את )?(.+?)(?: באנגלית| בעברית)?$/),es=q.match(/[a-z]{2,12}/g)||[],e=es.filter(w=>thing(w)).pop()||es.pop();
   if(e){const o=thing(e);return o?`<bdi>${e}</bdi> זה ${esc(o.he)}. ${say1(e)}`:plain.has(e)?`<bdi>${e}</bdi> היא מילה אמיתית באנגלית, אבל אין לי ציור או תרגום שלה. ${say1(e)}`:`את <bdi>${e}</bdi> אני לא מכיר. בדקו את האיות, או שאלו את המורה.`}
   const word=h=>{const w=inHebrew(h);if(!w)return'';if(missing(w)){speak(w,true);return`זאת אחת המילים שצריך ליצור במשחק, אז לא אגלה איך כותבים אותה. הקשיבו! <button type="button" data-say="${w}">שמעו שוב 🔊</button>`}speak(w,true);return`${esc(h)} באנגלית: ${say1(w)}`};
@@ -258,34 +276,34 @@ const reply=raw=>{const q=plainHe(raw),k=st.sel&&!ok1(st.sel)?st.sel:nextUp(),N=
   if(has1('רמז'))return'הרמז הראשון מראה את הצורה של מה שחסר. הבאים נותנים אות. רמזים מורידים כוכב אחד, לא יותר.';
   if(has1('אוסף','הפתע'))return'כל מילה אמיתית שתמציאו הופכת לחפץ ונשמרת ב"האוסף". נסו שמות של חיות או מאכלים!';
   if(has1('נעול','עולם הבא','עולמות'))return N.need?`צוברים ${N.need} כוכבים בעולם אחד, והעולם הבא נפתח.`:'כל העולמות פתוחים. בחרו אחד למעלה!';
-  if(has1('אתגר','פרס','כובע'))return'כשכל החפצים במקום נפתח האתגר. מי שמצליח מקבל פרס לנבט ונקודות.';
+  if(has1('אתגר','פרס','כובע'))return'כשכל החפצים במקום נפתח האתגר. מי שמצליח מקבל פרס לחיה שלו ונקודות.';
   if(has1('לא שומע','אין קול','אין צליל','קול','צליל'))return'בדקו שהמכשיר לא על שקט ושהכפתור "צליל" דלוק. לחיצה על הרמקול משמיעה את המילה שוב.';
   if(has1('לגלול','לזוז','גלילה','להזיז'))return'מחליקים על הנוף ימינה ושמאלה, או גוררים את הפס למטה. כדי לגרור אות, מחזיקים אותה רגע.';
   if(has1('השם שלי','לשנות שם','שינוי שם'))return'לחצו על השם שלכם למעלה (בטלפון הוא בתוך "תפריט"), ואז על "עריכת השם".';
-  if(has1('מי אתה','איך קוראים לך','שמך','מקס'))return'אני מקס, כלב מטיילים! אני עוזר כאן במשחק ומכיר מאות מילים באנגלית.';
-  if(has1('תודה'))return'בכיף! הב הב!';
-  if(has1('שלום','היי','מה נשמע'))return'הב הב, שלום! במה לעזור?';
+  if(has1('מי אתה','מי את','איך קוראים לך','שמך',plainHe(K.text('n_'+K.pet()))))return esc(K.text('n_'+K.pet()))+' כאן! אני עוזר במשחק ומכיר מאות מילים באנגלית.';
+  if(has1('תודה'))return'בכיף!';
+  if(has1('שלום','היי','מה נשמע'))return'שלום! במה לעזור?';
   if(has1('מה עושים','מה לעשות','איך משחקים','לא מבין','לא הבנתי','עזרה','עכשיו','נתקע'))return nextStep(k);
   const b=word(q);return b||'על זה אני עוד לא יודע לענות. נסו לשאול "איך אומרים כלב באנגלית?" או שאלה על המשחק. בשאלות אחרות המורה תעזור!'};
 const nextStep=k=>{const w=decors().find(d=>mine(d[0]));return w?`יצרתם <bdi>${w[0]}</bdi>. עכשיו גררו אותו אל המקום הריק הזוהר.`:!k?'הכול במקום! לחצו על "לאתגר!"':st.rack.length>=k.length?'יש מספיק אותיות. לחצו "צרו!"':st.rack.length?`אספתם ${st.rack.length} אותיות מתוך ${k.length}. המשיכו לפי מה ששמעתם.`:'לחצו על הרמקול כדי לשמוע מה חסר, אספו את האותיות לפי הסדר, ולחצו "צרו!"'};
 let talk=[];
 const askWin=()=>{const h=K.on('hint'),chips=['מה לעשות עכשיו?','כמה אותיות יש?',...(h?['באיזו אות המילה מתחילה? (רמז)','מה הפירוש בעברית? (רמז)']:[]),'איך מפרקים חפץ?','איך מקבלים כוכבים?'];
-  K.modal(`<div style="display:flex;gap:12px;align-items:center"><svg viewBox="0 0 120 120" style="width:84px;height:84px;flex:none" aria-hidden="true"><use href="#dog"/></svg><div><h2 style="margin:0">מקס כאן!</h2><p>שאלו אותי על המשחק, או איך אומרים מילה באנגלית.</p></div></div>
+  K.modal(`<div style="display:flex;gap:12px;align-items:center"><div id="aska" style="flex:none">${A.svg(K.pet(),K.hat(),'height:120px','wave')}</div><div><h2 style="margin:0">${esc(K.text('n_'+K.pet()))} כאן!</h2><p>שאלו אותי על המשחק, או איך אומרים מילה באנגלית.</p></div></div>
   <div class="talk" id="talk" aria-live="polite">${talk.map(([m,t])=>`<p class="${m}">${t}</p>`).join('')}</div>
   <div class="chips">${chips.map(c=>`<button type="button" data-ask="${esc(c)}">${c}</button>`).join('')}${st.at===0?'<button type="button" data-show="1">הראו לי עם האצבע</button>':''}</div>
   <form data-f="ask"><label>שאלה אחרת<input name="q" maxlength="80" autocomplete="off" placeholder="איך אומרים כלב באנגלית?"></label><div class="row" style="margin-top:0"><button class="go">שאלו</button><button type="button" data-a="close">חזרה למשחק</button></div></form>`);const t=$('talk');t.scrollTop=t.scrollHeight};
-const asked=q=>{q=q.trim();if(!st||!q)return;talk.push(['me',esc(q)],['he',reply(q.replace('(רמז)',''))]);talk=talk.slice(-12);const t=$('talk');t.innerHTML=talk.map(([m,t])=>`<p class="${m}">${t}</p>`).join('');t.scrollTop=t.scrollHeight};
+const asked=q=>{q=q.trim();if(!st||!q)return;talk.push(['me',esc(q)],['he',reply(q.replace('(רמז)',''))]);talk=talk.slice(-12);const t=$('talk');t.innerHTML=talk.map(([m,t])=>`<p class="${m}">${t}</p>`).join('');t.scrollTop=t.scrollHeight;const a=talk[talk.length-1][1],said=a.replace(/<[^>]*>/g,'');mark($('aska'),'wave',false);talkFor($('aska'),said);if(!a.includes('data-say')&&K.on('voice'))speak(said.replace(/&#\d+;/g,' '),false,true,A.VOICE[K.pet()])};
 $('box').addEventListener('click',e=>{const b=e.target.closest('[data-ask],[data-say],[data-show]');if(!b||!st)return;if(b.dataset.say)speak(b.dataset.say,true);else if(b.dataset.show)showMe();else asked(b.dataset.ask)});
 $('box').addEventListener('submit',e=>{if(e.target.dataset.f!=='ask')return;const i=e.target.q;asked(i.value);i.value=''});
 $('help').onclick=()=>{if(!st||st.busy)return;if(tut)tutEnd();askWin()};
 
 return{
   show(at){const ws=WORLDS[at].words,sig=at+':'+ws.join();if(st&&st.after)st.after();
-    if(!st||st.sig!==sig){stop();handOff();tut=null;talk=[];st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
+    if(!st||st.sig!==sig){stop();handOff();tut=null;talk=[];after=null;chatOff();st={at,sig,rack:[],sel:null,hints:{},shown:{},miss:0,t0:0,pool:[],pick:-1,open:false,bx:600,by:760,busy:false,scroll:0};sizeUp();ZONES=st.k<.3?2:3;for(let z=0;z<ZONES;z++)for(const c of letters(ws)){const t={c,i:st.pool.length,in:false,z};[t.x,t.y]=free(z,st.pool);st.pool.push(t)}}
     else{const W=st.W,L=st.L;sizeUp();if(st.W!==W){for(const t of st.pool)t.x*=st.W/W;st.bx*=st.W/W}if(Math.abs(st.L-L)>12)for(const t of st.pool)if(!t.in)[t.x,t.y]=free(t.z,st.pool.filter(o=>o!==t&&!o.in&&o.i<t.i))}
     st.pick=Math.min(st.pick,decors().length-1);paint();guide();this.wake()},
-  wake(){if(!st||st.begun||!K.active())return;st.begun=true;const k=nextUp();if(!k)return;const first=st.at===0&&!taught();focus(k,!first);if(first)tutStart(k)},
-  hide(){if(st&&st.after)st.after();stop();handOff();clearTimeout(bub);$('ghost').hidden=true;drag=null},
+  wake(){if(!st||st.begun||!K.active())return;st.begun=true;const k=nextUp();if(!k)return;const first=st.at===0&&K.num().guide>0&&!taught();focus(k,!first);if(first)tutStart(k)},
+  dress,hide(){if(st&&st.after)st.after();stop();handOff();after=null;chatOff();clearTimeout(bub);$('ghost').hidden=true;drag=null},
   gift(g){if(g>0)tell(`הפתעה! עוד ${g===1?'נקודה אחת':g+' נקודות'} על המהירות.`,4000)},
   moved:()=>moved,settled(){moved={}},dict,list,thing};
 };
