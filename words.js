@@ -1,4 +1,4 @@
-// The words: riddles, accepted Hebrew answers, and the drawing that each word's letters bend into.
+// The words: Hebrew meanings, sentences, and the drawing that each word's letters bend into.
 // Every object lives in a 400 x 360 box. A part bends some of the letters: m(u,v) maps the unit square to the object.
 window.GARDEN=(()=>{
 const PI=Math.PI,mix=(a,b,t)=>a+(b-a)*t;
@@ -154,44 +154,44 @@ const ART=[
  back:line('M170 80V346','#6d3d22',24)+fill('M340 78L394 150L340 222Z','#8a5230')+`<ellipse cx="170" cy="348" rx="90" ry="12" fill="#4f9e3f"/>`,
  front:[0,1,2].map(i=>`<ellipse transform="translate(${242+i*52} ${312-(i%2)*24}) rotate(70)" rx="17" ry="10" fill="#17324d"/>`).join('')}
 ];
-/* word: [riddle, accepted Hebrew answers, sentence for the challenge] */
+/* word: [Hebrew meanings, sentence for the challenge] */
 const INFO={
-tree:['אני גבוה וירוק. ציפורים גרות עליי, ולפעמים גדלים עליי תפוחים.','עץ,אילן','The bird is in the ___.'],
-wall:['יש ארבעה כאלה בכל חדר. תולים עליי תמונות.','קיר,חומה,קיר לבנים','The picture is on the ___.'],
-home:['כאן גרים עם המשפחה. לכאן חוזרים בסוף היום.','בית,הביתה,הבית','I go ___ after school.'],
-park:['יש בי דשא, ספסלים ומגלשה. באים אליי לטייל ולרוץ.','פארק,גן ציבורי,גן,גן שעשועים','We run in the ___.'],
-eyes:['יש לכם שתיים כאלה מתחת למצח. איתן רואים.','עיניים,עינים,העיניים','She has big blue ___.'],
-eat:['עושים את זה עם פיצה. לועסים ובולעים. טעים!','לאכול,אוכל,אוכלת,אכל,אוכלים','I ___ an apple.'],
-sunny:['כזה הוא יום בלי עננים ובלי גשם. כדאי לקחת כובע!','שמשי,שטוף שמש,בהיר,יום שמש','It is a ___ day. Take a hat.'],
-cloud:['אני לבן ורך, ונמצא גבוה למעלה. ממני יורד הגשם.','ענן','I see a white ___ up there.'],
-sky:['הרימו את הראש! ביום אנחנו כחולים, ובלילה יש בנו כוכבים.','שמיים,שמים,השמיים,רקיע','The ___ is blue.'],
-rain:['אני טיפות של מים שיורדות מלמעלה. בגללי פותחים מטרייה.','גשם,לרדת גשם,הגשם','I am wet from the ___.'],
-kite:['אני צעצוע שעף ברוח. מחזיקים אותי בחוט.','עפיפון,עפיפונים','I fly a ___ on a windy day.'],
-hot:['ההפך מקר. כזאת היא האש!','חם,לוהט,חמה','Do not touch! It is ___.'],
-boots:['אנחנו נעליים גבוהות ליום גשום. איתנו קופצים בשלוליות!','מגפיים,מגפים,מגף','I have red ___ on my feet.'],
-coat:['לובשים אותי בחורף מעל החולצה. יש לי כפתורים ושרוולים.','מעיל','Wear a ___. It is cold.'],
-dress:['נסיכות לובשות אותי. אני כמו חולצה וחצאית ביחד.','שמלה,להתלבש','She has a pink ___.'],
-warm:['לא קר ולא לוהט. נעים בדיוק, כמו מתחת לשמיכה.','חמים,חם,חמימה,חמימות','I am ___ in my coat.'],
-cold:['ההפך מחם. כזאת היא הגלידה!','קר,קרה,צינון','The snow is ___.'],
-old:['ההפך מחדש, וגם ההפך מצעיר.','זקן,ישן,זקנה,ישנה,מבוגר,עתיק','My grandpa is ___.'],
-spring:['אני העונה שבאה אחרי החורף. הפרחים נפתחים והכול פורח.','אביב,האביב','We see flowers in ___.'],
-summer:['אני העונה הכי חמה. יש חופש גדול והולכים לים.','קיץ,הקיץ','We go to the beach in ___.'],
-autumn:['אני העונה שבאה אחרי הקיץ. העלים כתומים ונושרים מהעצים.','סתיו,סתו,הסתיו','Leaves fall in ___.'],
-winter:['אני העונה הכי קרה. יורד גשם, ולפעמים גם שלג.','חורף,החורף','I wear a hat in ___.'],
-weather:['שמש? גשם? שלג? בודקים אותי לפני שיוצאים מהבית.','מזג אוויר,מזג אויר,מזג האוויר,מזג האויר','What is the ___ today?'],
-pool:['יש בי הרבה מים. שוחים בי וקופצים לתוכי.','בריכה,בריכת שחייה,בריכת שחיה','I swim in the ___.'],
-basketball:['הכדור כתום. מקפיצים אותו ביד וזורקים אותו גבוה.','כדורסל,כדור סל','She throws the ball up. She plays ___.'],
-football:['בועטים בכדור ברגל. כשהוא נכנס לשער צועקים גול!','כדורגל,כדור רגל','He kicks the ball. He plays ___.'],
-game:['מחבואים ותופסת הם כאלה. אפשר לנצח או להפסיד.','משחק','This is a fun ___!'],
-play:['עושים את זה עם צעצועים ועם חברים בהפסקה.','לשחק,משחק,לנגן,משחקים,שחק','I ___ with my friends.'],
-climb:['מה הקוף עושה כשהוא עולה על עץ?','לטפס,מטפס,מטפסת,טיפוס','I can ___ a tree.'],
-stand:['ההפך מלשבת. עושים את זה על הרגליים.','לעמוד,עומד,עומדת,עמידה','Do not sit. ___ up!'],
-we:['אני ואתה ביחד. איך אומרים את זה במילה אחת?','אנחנו,אנו','You and I are friends. ___ are happy.'],
-father:['הוא גבר, ויש לו בן או בת.','אבא,אב','My mother and my ___ are at home.'],
-children:['הרבה בנים ובנות ביחד. הם לא מבוגרים!','ילדים,הילדים','The ___ are at school.'],
-funny:['כזה הוא הליצן. הוא גורם לכולם לצחוק!','מצחיק,מצחיקה,משעשע','Ha ha! The clown is ___.'],
-beautiful:['ההפך ממכוער. כזה הוא הפרפר וכזאת היא הנסיכה.','יפה,יפהפה,יפיפה,יפה מאוד,יפיפיה,יפהפייה,נהדר','What a ___ butterfly!'],
-come:['ההפך מללכת. מה מבקשים מחבר שנמצא רחוק?','לבוא,בוא,בואי,בואו,בא,באה,מגיע','Please ___ here.']
+tree:['עץ,אילן','The bird is in the ___.'],
+wall:['קיר,חומה,קיר לבנים','The picture is on the ___.'],
+home:['בית,הביתה,הבית','I go ___ after school.'],
+park:['פארק,גן ציבורי,גן,גן שעשועים','We run in the ___.'],
+eyes:['עיניים,עינים,העיניים','She has big blue ___.'],
+eat:['לאכול,אוכל,אוכלת,אכל,אוכלים','I ___ an apple.'],
+sunny:['שמשי,שטוף שמש,בהיר,יום שמש','It is a ___ day. Take a hat.'],
+cloud:['ענן','I see a white ___ up there.'],
+sky:['שמיים,שמים,השמיים,רקיע','The ___ is blue.'],
+rain:['גשם,לרדת גשם,הגשם','I am wet from the ___.'],
+kite:['עפיפון,עפיפונים','I fly a ___ on a windy day.'],
+hot:['חם,לוהט,חמה','Do not touch! It is ___.'],
+boots:['מגפיים,מגפים,מגף','I have red ___ on my feet.'],
+coat:['מעיל','Wear a ___. It is cold.'],
+dress:['שמלה,להתלבש','She has a pink ___.'],
+warm:['חמים,חם,חמימה,חמימות','I am ___ in my coat.'],
+cold:['קר,קרה,צינון','The snow is ___.'],
+old:['זקן,ישן,זקנה,ישנה,מבוגר,עתיק','My grandpa is ___.'],
+spring:['אביב,האביב','We see flowers in ___.'],
+summer:['קיץ,הקיץ','We go to the beach in ___.'],
+autumn:['סתיו,סתו,הסתיו','Leaves fall in ___.'],
+winter:['חורף,החורף','I wear a hat in ___.'],
+weather:['מזג אוויר,מזג אויר,מזג האוויר,מזג האויר','What is the ___ today?'],
+pool:['בריכה,בריכת שחייה,בריכת שחיה','I swim in the ___.'],
+basketball:['כדורסל,כדור סל','She throws the ball up. She plays ___.'],
+football:['כדורגל,כדור רגל','He kicks the ball. He plays ___.'],
+game:['משחק','This is a fun ___!'],
+play:['לשחק,משחק,לנגן,משחקים,שחק','I ___ with my friends.'],
+climb:['לטפס,מטפס,מטפסת,טיפוס','I can ___ a tree.'],
+stand:['לעמוד,עומד,עומדת,עמידה','Do not sit. ___ up!'],
+we:['אנחנו,אנו','You and I are friends. ___ are happy.'],
+father:['אבא,אב','My mother and my ___ are at home.'],
+children:['ילדים,הילדים','The ___ are at school.'],
+funny:['מצחיק,מצחיקה,משעשע','Ha ha! The clown is ___.'],
+beautiful:['יפה,יפהפה,יפיפה,יפה מאוד,יפיפיה,יפהפייה,נהדר','What a ___ butterfly!'],
+come:['לבוא,בוא,בואי,בואו,בא,באה,מגיע','Please ___ here.']
 };
 const WORLDS=[
 {name:'הגן',words:['tree','eat','wall','home','eyes','park'],bg:['#7fd3ea','#d9f5ec','#8ecb62','#57a03c'],prize:'כובע קש'},
@@ -201,7 +201,7 @@ const WORLDS=[
 {name:'המגרש',words:['game','play','climb','stand','football','basketball'],bg:['#6bb9f0','#e2f3ff','#e58a4e','#c4632f'],prize:'סרט ספורט'},
 {name:'החברים',words:['we','come','funny','father','children','beautiful'],bg:['#8d7be8','#ffd3e4','#6fc48e','#3f9468'],prize:'כתר'}
 ];
-const WORDS=Object.fromEntries(ART.map(o=>{const[q,ok,s]=INFO[o.w];return[o.w,{...o,q,s,ok:ok.split(',')}]}));
+const WORDS=Object.fromEntries(ART.map(o=>{const[ok,s]=INFO[o.w];return[o.w,{...o,s,ok:ok.split(',')}]}));
 
 /* A word the owner adds: an emoji on top, and the letters bent into one of these shapes below it */
 const SHAPE={
@@ -212,7 +212,7 @@ arch:{m:arc(36,364,a=>[180+74*a*a,296+44*a*a])},
 cloud:{m:(u,v)=>{const x=mix(45,355,u),a=2*u-1;return[x+a**3*22*Math.sin(PI*v),mix(cloudTop(x)*.72+142,338,v)]}},
 boat:{m:quad([28,196],[372,196],[312,316],[88,316]),back:()=>line('M20 338q30-18 60 0t60 0t60 0t60 0t60 0t60 0','#4aa8ee',12)}};
 const make=(w,x)=>{const{m,back}=SHAPE[x.shape]||SHAPE.ball,h=Math.ceil(w.length/2);
-  return{w,c:x.c,an:x.an||'',he:x.he,q:x.q,s:x.s,ok:[x.he],own:true,shape:x.shape,emoji:x.emoji||'',
+  return{w,c:x.c,an:x.an||'',he:x.he,s:x.s,ok:[x.he],own:true,shape:x.shape,emoji:x.emoji||'',
     parts:w.length>6?[[w.slice(0,h),(u,v)=>m(u,v*.48)],[w.slice(h),(u,v)=>m(u,.52+v*.48)]]:[[w,m]],
     back:(back?back(x.c):'')+(x.emoji?`<text x="200" y="152" text-anchor="middle" style="font-size:138px">${String(x.emoji).replace(/[<>&]/g,'')}</text>`:'')}};
 

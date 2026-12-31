@@ -58,7 +58,7 @@ const clean = (s, free) => {
   for (let i = 0; i < 6; i++) if (s.ch && s.ch[i]) r.ch[i] = clamp(s.ch[i], 1, 1000); // 1 is the older form of 30 points
   // Open world: s = surprise words collected, d = world -> [[word, x, y]] placed as decoration. Neither gives points
   if (Array.isArray(s.s)) { const a = [...new Set(s.s.filter(k => typeof k === 'string' && isWord(k)))].slice(0, 500); if (a.length) r.s = a; }
-  if (s.d && typeof s.d === 'object') for (let i = 0; i < 6; i++) if (Array.isArray(s.d[i])) { const a = s.d[i].filter(x => Array.isArray(x) && typeof x[0] === 'string' && isWord(x[0])).slice(-10).map(x => [x[0], clamp(x[1], 0, 1000), clamp(x[2], 0, 1000)]); if (a.length) (r.d = r.d || {})[i] = a; }
+  if (s.d && typeof s.d === 'object') for (let i = 0; i < 6; i++) if (Array.isArray(s.d[i])) { const a = s.d[i].filter(x => Array.isArray(x) && typeof x[0] === 'string' && isWord(x[0])).slice(-20).map(x => [x[0], clamp(x[1], 0, 1000), clamp(x[2], 0, 1000)]); if (a.length) (r.d = r.d || {})[i] = a; }
   if (Number.isInteger(s.hat) && s.hat > 0 && s.hat < 7 && (free || r.ch[s.hat - 1])) r.hat = s.hat;
   return r;
 };
@@ -76,9 +76,9 @@ const merge = (old, now, log, G, free) => { // finished words keep their points;
 const points = s => Object.values(s.w).reduce((a, x) => a + x[1], 0) + Object.values(s.ch).reduce((a, x) => a + (x === 1 ? 30 : x), 0);
 
 /* The owner's own version of the game. Only what differs from the built-in game is kept:
-   words {key: {q,he,s,c,an,shape,emoji}}, worlds [{name,prize,bg,words}], num, on, text */
-const NUM = { word: [40, 10, 500], slip: [2, 0, 100], floor: [32, 10, 500], gift: [3, 0, 50], chal: [30, 5, 1000], need: [8, 0, 24], win: [75, 10, 100], rename: [7, 0, 365], extra: [-1, -1, 8] };
-const ON = ['board', 'hear', 'hint', 'key', 'memory'], TEXT = { title: 30, hello: 60, build: 120, look: 120, write: 120, news: 200 };
+   words {key: {he,s,c,an,shape,emoji}}, worlds [{name,prize,bg,words}], num, on, text */
+const NUM = { word: [40, 10, 500], slip: [2, 0, 100], floor: [32, 10, 500], gift: [3, 0, 50], chal: [30, 5, 1000], need: [8, 0, 24], win: [75, 10, 100], rename: [7, 0, 365] };
+const ON = ['board', 'hint', 'memory'], TEXT = { title: 30, hello: 60, news: 200 };
 const numbers = G => Object.fromEntries(Object.entries(NUM).map(([k, x]) => [k, G.num && Object.hasOwn(G.num, k) ? G.num[k] : x[0]]));
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 const text1 = (x, max) => { const t = tidy(x); return t.length <= max && !/[<>\u0000-\u001f]/.test(t) ? t : null; };
@@ -88,7 +88,7 @@ const checkGame = g => { // returns the tidy version, or {bad: where} when somet
   const W = {}, ks = Object.keys(obj(g.words)); if (ks.length > 150) return bad('words');
   for (const k of ks) {
     const x = obj(g.words[k]), y = {}, own = !WORDS.has(k); if (!isWord(k)) return bad(k);
-    for (const [f, max] of [['q', 160], ['he', 40], ['s', 100]]) if (x[f] !== undefined || own) { const t = text1(x[f], max); if (!t || f === 's' && t.split('___').length !== 2) return bad(k + '.' + f); y[f] = t; }
+    for (const [f, max] of [['he', 40], ['s', 100]]) if (x[f] !== undefined || own) { const t = text1(x[f], max); if (!t || f === 's' && t.split('___').length !== 2) return bad(k + '.' + f); y[f] = t; }
     if (x.c !== undefined || own) { if (!(y.c = colors(x.c, 3))) return bad(k + '.c'); }
     if (x.an !== undefined) { if (!['', 'bounce', 'hop', 'sway', 'hang', 'drift'].includes(x.an)) return bad(k + '.an'); y.an = x.an; }
     if (own) {
@@ -111,7 +111,6 @@ const checkGame = g => { // returns the tidy version, or {bad: where} when somet
   const n = obj(g.num); for (const k in NUM) if (Object.hasOwn(n, k)) { if (!Number.isInteger(n[k]) || n[k] < NUM[k][1] || n[k] > NUM[k][2]) return bad(k); if (n[k] !== NUM[k][0]) (r.num = r.num || {})[k] = n[k]; }
   const N = numbers(r); if (N.floor > N.word) return bad('floor');
   const o = obj(g.on); for (const k of ON) if (o[k] === false) (r.on = r.on || {})[k] = false;
-  if (g.mode === 'open') r.mode = 'open'; // which game the pupils see; the riddles are the default
   const ps = Object.entries(obj(g.pos)).filter(([k]) => isWord(k) && (WORDS.has(k) || Object.hasOwn(W, k))); // where a word stands in the open world, in thousandths
   for (const [k, v] of ps) { if (!Array.isArray(v) || v.length !== 2 || !v.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)) return bad('pos'); (r.pos = r.pos || {})[k] = [...v]; }
   const add = Object.entries(obj(obj(g.sur).add)), off = obj(g.sur).off; if (add.length > 300) return bad('sur');
