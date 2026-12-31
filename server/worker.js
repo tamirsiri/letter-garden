@@ -18,6 +18,7 @@ const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L
 const makeCode = () => { let c = ''; while (c.length < 6) { const x = crypto.getRandomValues(new Uint8Array(1))[0]; if (x < 248) c += ABC[x % 31]; } return c; };
 const plainCode = s => String(s || '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9א-ת]/g, '');
 const pupilKey = (gid, n) => gid + ':' + n.toLowerCase(); // the same name may exist in two groups; staff keys have no colon
+const offerOf = p => { try { const o = JSON.parse(p.offer || 'null'); return o && o.exp > Date.now() ? o : null; } catch { return null; } };
 const groupName = s => { const n = tidy(s); return n.length >= 1 && n.length <= 30 && !/[<>&"\\]/.test(n) ? n : ''; };
 // What the owner can switch on or off for each manager, for good or until a date.
 // perms holds {name: {on, until}}; after `until` passes, the switch flips back by itself.
@@ -80,7 +81,7 @@ export class Garden extends DurableObject {
       create table if not exists invites(hash text primary key, exp integer not null);
       create table if not exists notes(id integer primary key autoincrement, pid integer not null, name text not null, kind text not null, text text not null, status text not null default 'new', reply text not null default '', created integer not null);`);
     const has = this.sql.exec('pragma table_info(players)').toArray().map(c => c.name);
-    for (const [c, t] of [['gid', 'integer not null default 0'], ['perms', "text not null default ''"], ['adj', 'integer not null default 0'], ['epoch', 'integer not null default 0'], ['named', 'integer not null default 0']])
+    for (const [c, t] of [['gid', 'integer not null default 0'], ['perms', "text not null default ''"], ['adj', 'integer not null default 0'], ['epoch', 'integer not null default 0'], ['named', 'integer not null default 0'], ['offer', "text not null default ''"]])
       if (!has.includes(c)) this.sql.exec(`alter table players add column ${c} ${t}`);
     if (!this.sql.exec("select 1 from meta where k='names'").toArray().length) ctx.storage.transactionSync(() => { // once: pupils without passwords, points times ten
       for (const p of this.sql.exec("select id,name,gid,state,adj,points from players where role='player'").toArray()) {
@@ -200,6 +201,24 @@ const API = {
     if (this.one('select 1 from players where key=? and id<>?', pupilKey(me.gid, n), me.id)) return { error: 'taken' };
     this.sql.exec('update players set name=?,key=?,named=? where id=?', n, pupilKey(me.gid, n), now, me.id); return { ok: true, name: n, until: now + WEEK };
   },
+  // A pupil the owner chose becomes a manager: needs the code the owner hands over in person
+  async accept(b, ip, req) {
+    const me = await this.who(req); if (!me) return { error: 'session' };
+    const o = me.role === 'player' && offerOf(me); if (!o) return { error: 'offer' };
+    if (!goodPass(b.pass) || b.pass.length < 8) return { error: 'pass8' };
+    if (!same(await sha(plainCode(b.code)), o.h)) {
+      const q = offerOf(this.one('select offer from players where id=?', me.id)), n = q ? q.n + 1 : 5; // five wrong codes end the offer
+      this.sql.exec('update players set offer=? where id=?', n >= 5 ? '' : JSON.stringify({ ...q, n }), me.id);
+      return { error: n >= 5 ? 'offer' : 'offercode' };
+    }
+    const salt = random(16), hash = await derive(b.pass, salt), k = me.name.toLowerCase(), now = this.one('select offer,role from players where id=?', me.id);
+    if (!now || now.role !== 'player' || (offerOf(now) || {}).h !== o.h) return { error: 'offer' };
+    if (this.one('select 1 from players where key=? and id<>?', k, me.id)) return { error: 'taken' };
+    this.sql.exec("update players set role='admin',gid=0,perms='',offer='',key=?,salt=?,hash=?,fails=0,until=0 where id=?", k, salt, hash, me.id);
+    this.sql.exec('delete from sessions where pid=? and hash<>?', me.id, me.session); // any other device that wrote this name is signed out
+    this.sql.exec('update sessions set exp=? where hash=?', Date.now() + 14 * DAY, me.session);
+    return { ok: true, role: 'admin', name: me.name };
+  },
   // Only staff can free a shared device for the next pupil
   async release(b, ip, req) {
     const x = await API.login.call(this, { name: b.name, pass: b.pass, check: true }); if (x.error) return x;
@@ -230,7 +249,7 @@ const API = {
   async hello(b, ip, req) {
     const me = await this.who(req); if (!me) return { error: 'session' };
     this.sql.exec('update players set seen=? where id=?', Date.now(), me.id);
-    const o = { ok: true, name: me.name, role: me.role, adj: me.adj, epoch: me.epoch, staff: allowed(me, 'enter'), state: clean(JSON.parse(me.state)), until: me.named && me.named + WEEK > Date.now() ? me.named + WEEK : 0 };
+    const o = { ok: true, name: me.name, role: me.role, adj: me.adj, epoch: me.epoch, staff: allowed(me, 'enter'), state: clean(JSON.parse(me.state)), until: me.named && me.named + WEEK > Date.now() ? me.named + WEEK : 0, offer: me.role === 'player' && !!offerOf(me) };
     if (me.role === 'owner') { o.players = this.one("select count(*) n from players where role='player'").n; o.notes = this.one("select count(*) n from notes where status='new'").n; }
     return o;
   },
@@ -287,8 +306,8 @@ const ADMIN = {
       // a group's code goes only to the person who runs it and to the owner
       groups: this.sql.exec("select g.id,g.name,g.open,g.pid,g.code,p.name manager,(select count(*) from players x where x.gid=g.id and x.role='player') n from groups g left join players p on p.id=g.pid where ? or g.pid=? order by g.id", wide, me.id).toArray()
         .map(g => ({ id: g.id, name: g.name, open: g.open, n: g.n, manager: g.manager || '', pid: g.pid, mine: g.pid === me.id, code: own || g.pid === me.id && (allowed(me, 'groups') || allowed(me, 'code')) ? g.code : '' })),
-      rows: this.sql.exec("select id,name,role,hidden,points,state,created,seen,gid,perms,hash<>'' pw from players where ? or (role='player' and (? or gid in (select id from groups where pid=?))) order by role<>'owner',role<>'admin',points desc,name", own ? 1 : 0, wide, me.id).toArray()
-        .map(({ perms, ...r }) => ({ ...r, state: clean(JSON.parse(r.state)), ...(own && r.role === 'admin' ? { can: switches({ role: 'admin', perms }) } : {}) })),
+      rows: this.sql.exec("select id,name,role,hidden,points,state,created,seen,gid,perms,hash<>'' pw,offer from players where ? or (role='player' and (? or gid in (select id from groups where pid=?))) order by role<>'owner',role<>'admin',points desc,name", own ? 1 : 0, wide, me.id).toArray()
+        .map(({ perms, offer, ...r }) => ({ ...r, offer: own && !!offerOf({ offer }), state: clean(JSON.parse(r.state)), ...(own && r.role === 'admin' ? { can: switches({ role: 'admin', perms }) } : {}) })),
       notes: this.sql.exec('select id,name,kind,text,status,reply,created from notes where ? or pid=? order by id desc limit 200', own ? 1 : 0, me.id).toArray()
     };
   },
@@ -299,7 +318,7 @@ const ADMIN = {
     if (b.admin && !q.hash) return { error: 'nopass' }; // pupils have no password: they need an invitation
     if (this.one('select 1 from players where key=? and id<>?', key, p.id)) return { error: 'taken' };
     if (!b.admin) this.handOver(p.id);
-    this.sql.exec("update players set role=?,gid=0,perms='',key=? where id=?", b.admin ? 'admin' : 'player', key, p.id); return OK;
+    this.sql.exec("update players set role=?,gid=0,perms='',offer='',key=? where id=?", b.admin ? 'admin' : 'player', key, p.id); return OK;
   },
   async perm(b, me) {
     const p = target(this, b, me); if (me.role !== 'owner' || !p || p.role !== 'admin' || !Object.hasOwn(PERMS, b.perm)) return NO;
@@ -314,6 +333,12 @@ const ADMIN = {
   async points(b, me) {
     const p = target(this, b, me), n = Number(b.add); if (!p || p.role !== 'player') return NO; if (!Number.isInteger(n) || n < 1 || n > 1000) return { error: 'points' };
     this.sql.exec('update players set adj=adj+?,points=points+? where id=?', n, n, p.id); return OK; // points are only ever added
+  },
+  async offer(b, me) { // shown once to the owner; b.off takes the offer back
+    const p = target(this, b, me); if (me.role !== 'owner' || !p || p.role !== 'player') return NO;
+    if (b.off) { this.sql.exec("update players set offer='' where id=?", p.id); return OK; }
+    const c = makeCode(); this.sql.exec('update players set offer=? where id=?', JSON.stringify({ h: await sha(c), exp: Date.now() + 7 * DAY, n: 0 }), p.id);
+    return { ok: true, code: c };
   },
   async invite(b, me) {
     if (me.role !== 'owner') return NO;
