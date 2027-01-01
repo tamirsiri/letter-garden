@@ -118,7 +118,9 @@ const stop=()=>{cancelAnimationFrame(raf);fly.setAttribute('hidden','');fly.inne
 
 /* ---------- Objects on the map ---------- */
 const tool=()=>{const e=$('tool'),d=st.pick>=0&&!K.editing()&&!st.busy&&decors()[st.pick];e.hidden=!d;if(!d)return;const z=mine(d[0])?ART:OBJ;$('away').hidden=mine(d[0]);
-  const x=X(d[1]/1000)*st.k,h=e.offsetHeight,up=(d[2]-190*z)*st.k-h-4,y=up>46?up:(d[2]+190*z)*st.k+4;e.style.transform=`translate(${clampN(x-e.offsetWidth/2,4,st.W*st.k-e.offsetWidth-4)}px,${y}px)`};
+  const x=X(d[1]/1000)*st.k,h=e.offsetHeight,w=e.offsetWidth,c=d[2]*st.k,r=190*z*st.k,s=210*z*st.k,H=HIGH*st.k,v=view(),m=c-h/2,free=[[x-w/2,c-r-h-4],[x-w/2,c+r+4],[x+s,m],[x-s-w,m],[x+s+46,m],[x-s-w-46,m]];
+  const good=([l,t])=>t>46&&t+h<H-2&&l>v.l*st.k+2&&l+w<v.r*st.k-2&&!Object.entries(seats()).some(([k,[a,b]])=>!ok1(k)&&Math.hypot(clampN(X(a/1000)*st.k,l,l+w)-X(a/1000)*st.k,clampN(b*st.k,t,t+h)-b*st.k)<44); // never on an empty place: a press there must not take the object apart
+  const [l,t]=free.find(good)||free.find(([,t])=>t>46&&t+h<H)||free[1];e.style.transform=`translate(${clampN(l,4,st.W*st.k-w-4)}px,${t}px)`};
 const apart=()=>{const D=decors(),d=D[st.pick];if(!d||st.busy)return;D.splice(st.pick,1);st.pick=-1;if(st.rack.length)empty();const x=X(d[1]/1000); // its letters come back to the building place, in order, so one of them can be changed
   st.open=true;st.bx=x;st.by=d[2];for(const c of d[0]){const t=st.pool.filter(t=>!t.in&&t.c===c).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];if(t){t.in=true;st.rack.push(t.i)}else{const t={c,i:st.pool.length,in:true,z:Math.min(ZONES-1,Math.floor(x/st.W*ZONES)),x,y:d[2],extra:true};st.pool.push(t);st.rack.push(t.i)}}
   fx(659,523,392);K.save();lets();tray();intoView();clearUnder();deco();tell('פירקתם! שנו אות או סדר, ולחצו "צרו!"',5000)};
